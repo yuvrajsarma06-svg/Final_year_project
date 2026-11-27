@@ -1,15 +1,22 @@
 <!-- SIMULATION PAGE                                               -->
   <!-- ============================================================ -->
   <section class="section" id="sec-sim">
-    <h1 class="section-title">4-Way Intersection Simulation <span class="section-badge">Live</span></h1>
+    <h1 class="section-title">4-Way Intersection Simulation <span class="section-badge" id="sim-live-badge">Live</span></h1>
     <div id="sim-emergency-banner" class="emergency-banner"><span class="emerg-icon">🚨</span>EMERGENCY CORRIDOR ACTIVE
       — ALL NON-PRIORITY LANES HALTED</div>
     <div class="sim-grid">
       <div>
         <div class="card">
-          <div class="card-header">
-            <div class="card-title">🗺️ Intersection Map</div><span style="font-size:12px;color:var(--text-muted);"
-              id="sim-fps">60 FPS</span>
+          <div class="card-header sim-map-header">
+            <div class="card-title">🗺️ Intersection Map</div>
+            <div class="sim-map-controls">
+              <span style="font-size:12px;color:var(--text-muted);" id="sim-fps">90 FPS updates</span>
+              <button class="btn btn-primary sim-play-pause" id="sim-play-pause" type="button"
+                data-action="toggleSimulation()" aria-label="Pause simulation" aria-pressed="false">⏸ Pause</button>
+              <button class="btn btn-secondary sim-reset" id="sim-reset" type="button"
+                data-action="resetSimulation()" aria-label="Reset simulation"
+                title="Reset the simulation and its statistics">↻ Reset</button>
+            </div>
           </div>
           <div class="card-body" style="padding:12px;">
             <div class="canvas-wrap"><canvas id="sim-canvas" width="700" height="420"></canvas></div>
@@ -25,11 +32,12 @@
             <div class="stats-row">
               <div class="stat-mini">
                 <div class="stat-mini-val" id="s-cycles" style="color:var(--cyan)">0</div>
-                <div class="stat-mini-label">Cycles</div>
+                <div class="stat-mini-label">Phase changes</div>
               </div>
               <div class="stat-mini">
                 <div class="stat-mini-val" id="s-vehicles" style="color:var(--green)">0</div>
-                <div class="stat-mini-label">Vehicles</div>
+                <div class="stat-mini-label"
+                  title="Cumulative: starting queues plus accepted vehicle and ambulance arrivals; Reset clears the count and starts paused.">Total arrived</div>
               </div>
             </div>
           </div>

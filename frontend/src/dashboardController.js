@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client';
 
-export function createDashboardController() {
+export function createDashboardController(handlers = {}) {
   let miniFrameId = null, mainFrameId = null, frameCounterTimer = null;
   
   /* ===============================================================
@@ -17,8 +17,16 @@ export function createDashboardController() {
          SOCKET.IO
          =============================================================== */
       const socket = io({ transports: ['websocket'], upgrade: false });
-      socket.on('connect', () => { document.getElementById('sim-dot').style.background = 'var(--green)'; });
-      socket.on('disconnect', () => { document.getElementById('sim-dot').style.background = 'var(--red)'; });
+      socket.on('connect', () => {
+        document.getElementById('sim-dot').style.background = 'var(--green)';
+        handlers.onConnectionChange?.(true);
+      });
+      socket.on('disconnect', () => {
+        document.getElementById('sim-dot').style.background = 'var(--red)';
+        handlers.onConnectionChange?.(false);
+      });
+      socket.on('analytics_update', state => handlers.onAnalyticsUpdate?.(state));
+      socket.on('analytics_comparison', state => handlers.onComparisonUpdate?.(state));
   
       /* ===============================================================
          SIMULATION STATE (backend)
@@ -28,6 +36,18 @@ export function createDashboardController() {
       socket.on('sim_state', state => { simState = state; updateSimDashboard(state); });
   
       function updateSimDashboard(state) {
+        const paused = state.paused === true;
+        const playPauseButton = document.getElementById('sim-play-pause');
+        const liveBadge = document.getElementById('sim-live-badge');
+        if (playPauseButton) {
+          playPauseButton.textContent = paused ? '▶ Resume' : '⏸ Pause';
+          playPauseButton.setAttribute('aria-label', paused ? 'Resume simulation' : 'Pause simulation');
+          playPauseButton.setAttribute('aria-pressed', String(paused));
+        }
+        if (liveBadge) {
+          liveBadge.textContent = paused ? 'Paused' : 'Live';
+          liveBadge.classList.toggle('sim-paused', paused);
+        }
         document.getElementById('s-cycles').textContent = state.stats.cycles;
         document.getElementById('s-vehicles').textContent = state.stats.total_vehicles;
         const laneNames = { N: 'North', S: 'South', E: 'East', W: 'West' };
@@ -123,7 +143,25 @@ export function createDashboardController() {
         const cancelBtn = document.getElementById('sim-cancel-emerg-btn');
         if (cancelBtn) cancelBtn.classList.remove('visible');
       }
+      function toggleSimulation() {
+        socket.emit(simState?.paused ? 'resume_simulation' : 'pause_simulation');
+      }
+      function resetSimulation() {
+        if (!window.confirm('Reset the simulation and clear its current statistics?')) return;
+        if (!socket.connected) {
+          window.alert('Cannot reset the simulation while disconnected from the backend.');
+          return;
+        }
+        socket.emit('reset_simulation', result => {
+          if (!result?.ok) {
+            window.alert('The simulation could not be reset.');
+            return;
+          }
+          Object.values(vehicleState).forEach(vehicles => vehicles.splice(0));
+        });
+      }
       function triggerYoloEmergency() { socket.emit('yolo_emergency_override'); document.getElementById('yolo-emerg-btn').classList.add('active-emerg'); }
+      function startAnalyticsComparison() { socket.emit('start_analytics_comparison'); }
   
       function setQuads(n) {
         [2, 3, 4].forEach(i => document.getElementById('q' + i).classList.toggle('active-q', i === n));
@@ -150,34 +188,170 @@ export function createDashboardController() {
         randint(lo, hi) { return lo + Math.floor(this.random() * (hi - lo + 1)); }
       }
   
+      const MAX_ADAPTIVE_WAIT_SECONDS = 45;
+      const MAX_ADAPTIVE_GREEN_SECONDS = 12;
+      const ADAPTIVE_PRIORITY_START_SECONDS = (
+        MAX_ADAPTIVE_WAIT_SECONDS - 3 * MAX_ADAPTIVE_GREEN_SECONDS
+      );
+
+      function createComparisonDemandSchedule(seed, ticks) {
+        const rng = new SeededRandom(seed ^ 0x5EED);
+        return Array.from({ length: ticks }, () => {
+          const demand = {};
+          for (const lane of ['N', 'S', 'E', 'W']) {
+            if (rng.random() < 0.6) {
+              const typeRoll = rng.random();
+              demand[lane] = {
+                type: typeRoll < 0.7 ? 'cars' : typeRoll < 0.9 ? 'trucks' : 'buses',
+                count: rng.randint(1, 3),
+              };
+            } else {
+              demand[lane] = null;
+            }
+          }
+          return demand;
+        });
+      }
+
       class JsSimEngine {
-        constructor(mode, seed) {
+        constructor(mode, seed, demandSchedule) {
           this.mode = mode; this.rng = new SeededRandom(seed);
-          this.lanes = {};
-          for (const l of ['N', 'S', 'E', 'W']) this.lanes[l] = { cars: this.rng.randint(2, 8), trucks: this.rng.randint(0, 3), buses: this.rng.randint(0, 2) };
+          this.demandSchedule = demandSchedule;
+          this.lanes = {}; this.vehicleQueues = {};
+          this.elapsedSeconds = 0; this.nextVehicleId = 1;
+          let initialVehicleCount = 0;
+          for (const l of ['N', 'S', 'E', 'W']) {
+            this.lanes[l] = { cars: this.rng.randint(2, 8), trucks: this.rng.randint(0, 3), buses: this.rng.randint(0, 2) };
+            this.vehicleQueues[l] = { cars: [], trucks: [], buses: [] };
+            for (const vt of ['cars', 'trucks', 'buses']) {
+              for (let i = 0; i < this.lanes[l][vt]; i++) {
+                this._addVehicle(l, vt, 0);
+                initialVehicleCount++;
+              }
+            }
+          }
           this._recalcWeights();
           this.activeLane = 'N'; this.timer = this._getTimer('N');
-          this.stats = { vehicles_passed: 0, cycles: 0 };
+          this.priorityHold = false;
+          this.stats = {
+            vehicles_passed: 0,
+            cycles: 0,
+            total_wait_seconds: 0,
+            vehicles_measured: 0,
+            vehicles_arrived: initialVehicleCount,
+          };
+        }
+        _addVehicle(lane, type, arrivedAt) {
+          this.vehicleQueues[lane][type].push({
+            id: `${this.mode}-${lane}-${this.nextVehicleId++}`,
+            arrivedAt,
+          });
+        }
+        _recordDepartures(lane, type, count) {
+          for (let i = 0; i < count; i++) {
+            const vehicle = this.vehicleQueues[lane][type].shift();
+            if (!vehicle) continue;
+            this.stats.total_wait_seconds += this.elapsedSeconds - vehicle.arrivedAt;
+            this.stats.vehicles_measured += 1;
+          }
         }
         _wt(l) { const d = this.lanes[l]; return Math.round((d.cars * 1.0 + d.trucks * 1.5 + d.buses * 2.5) * 10) / 10; }
         _recalcWeights() { this.weights = {}; for (const l of ['N', 'S', 'E', 'W']) this.weights[l] = this._wt(l); }
-        _getTimer(l) { return this.mode === 'fixed' ? 30 : Math.max(6, Math.min(18, Math.round(this.weights[l] * 1.2))); }
+        _getTimer(l) { return this.mode === 'fixed' ? 30 : Math.max(6, Math.min(MAX_ADAPTIVE_GREEN_SECONDS, Math.round(this.weights[l] * 1.2))); }
+        _laneVehicleCount(lane) { return this.lanes[lane].cars + this.lanes[lane].trucks + this.lanes[lane].buses; }
+        _oldestWaitSeconds(lane) {
+          const arrivals = Object.values(this.vehicleQueues[lane])
+            .filter((queue) => queue.length)
+            .map((queue) => queue[0].arrivedAt);
+          return arrivals.length ? this.elapsedSeconds - Math.min(...arrivals) : 0;
+        }
+        _prioritizeOverdueLane() {
+          if (this.priorityHold) {
+            const hardOverdueExists = ['N', 'S', 'E', 'W'].some((lane) => (
+              lane !== this.activeLane
+              && this._oldestWaitSeconds(lane) >= MAX_ADAPTIVE_WAIT_SECONDS
+            ));
+            if (this.timer > 0 && !hardOverdueExists) return;
+            this.priorityHold = false;
+          }
+          const overdue = ['N', 'S', 'E', 'W'].filter((lane) => (
+            lane !== this.activeLane
+            && this._oldestWaitSeconds(lane) >= ADAPTIVE_PRIORITY_START_SECONDS
+          ));
+          if (!overdue.length) return;
+          this.activeLane = overdue.reduce((best, lane) => (
+            this._oldestWaitSeconds(lane) > this._oldestWaitSeconds(best)
+              || (this._oldestWaitSeconds(lane) === this._oldestWaitSeconds(best)
+                && this.weights[lane] > this.weights[best])
+              ? lane
+              : best
+          ));
+          this.timer = this._getTimer(this.activeLane);
+          this.priorityHold = true;
+        }
         _nextLane() {
           if (this.mode === 'fixed') { const idx = ['N', 'S', 'E', 'W'].indexOf(this.activeLane); return ['N', 'S', 'E', 'W'][(idx + 1) % 4]; }
-          return Object.keys(this.weights).reduce((a, b) => this.weights[a] >= this.weights[b] ? a : b);
+          const queuedLanes = ['N', 'S', 'E', 'W'].filter((lane) => (
+            lane !== this.activeLane && this._laneVehicleCount(lane) > 0
+          ));
+          if (queuedLanes.length) {
+            return queuedLanes.reduce((best, lane) => (
+              this.weights[lane] > this.weights[best]
+                || (this.weights[lane] === this.weights[best]
+                  && this._oldestWaitSeconds(lane) > this._oldestWaitSeconds(best))
+                ? lane
+                : best
+            ));
+          }
+          if (this._laneVehicleCount(this.activeLane) > 0) return this.activeLane;
+          const idx = ['N', 'S', 'E', 'W'].indexOf(this.activeLane);
+          return ['N', 'S', 'E', 'W'][(idx + 1) % 4];
         }
         tick() {
+          this.elapsedSeconds += 1;
+          if (this.mode === 'dynamic') this._prioritizeOverdueLane();
           for (const lane of ['N', 'S', 'E', 'W']) {
-            if (this.rng.random() < 0.6) { const r = this.rng.random(); const vt = r < 0.7 ? 'cars' : r < 0.9 ? 'trucks' : 'buses'; this.lanes[lane][vt] = Math.min(this.lanes[lane][vt] + this.rng.randint(1, 3), 20); }
-            if (lane === this.activeLane) for (const vt of ['cars', 'trucks', 'buses']) { const dep = this.rng.randint(1, 4), act = Math.min(this.lanes[lane][vt], dep); this.lanes[lane][vt] = Math.max(0, this.lanes[lane][vt] - dep); this.stats.vehicles_passed += act; }
+            const arrival = this.demandSchedule[this.elapsedSeconds - 1][lane];
+            if (arrival) {
+              this.lanes[lane][arrival.type] += arrival.count;
+              this.stats.vehicles_arrived += arrival.count;
+              for (let i = 0; i < arrival.count; i++) {
+                this._addVehicle(lane, arrival.type, this.elapsedSeconds);
+              }
+            }
+            if (lane === this.activeLane) {
+              for (const vt of ['cars', 'trucks', 'buses']) {
+                const dep = this.rng.randint(1, 4);
+                const act = Math.min(this.lanes[lane][vt], dep);
+                this.lanes[lane][vt] = Math.max(0, this.lanes[lane][vt] - dep);
+                this._recordDepartures(lane, vt, act);
+                this.stats.vehicles_passed += act;
+              }
+            }
           }
           this._recalcWeights();
           this.timer -= 1;
-          if (this.timer <= 0) { this.activeLane = this._nextLane(); this.timer = this._getTimer(this.activeLane); this.stats.cycles += 1; }
+          if (this.timer <= 0) { this.activeLane = this._nextLane(); this.timer = this._getTimer(this.activeLane); this.stats.cycles += 1; this.priorityHold = this.mode === 'dynamic' && this._oldestWaitSeconds(this.activeLane) >= ADAPTIVE_PRIORITY_START_SECONDS; }
           return this._state();
         }
         _state() {
           const s = { lanes: {}, active_lane: this.activeLane, timer: this.timer, stats: this.stats, weights: this.weights };
+          let pendingWaitSeconds = 0;
+          let pendingVehicles = 0;
+          for (const laneQueues of Object.values(this.vehicleQueues)) {
+            for (const queue of Object.values(laneQueues)) {
+              pendingVehicles += queue.length;
+              pendingWaitSeconds += queue.reduce(
+                (total, vehicle) => total + this.elapsedSeconds - vehicle.arrivedAt,
+                0,
+              );
+            }
+          }
+          s.wait_measurement = {
+            total_wait_seconds: this.stats.total_wait_seconds + pendingWaitSeconds,
+            vehicles_measured: this.stats.vehicles_arrived,
+            waiting_vehicle_count: pendingVehicles,
+          };
           for (const l of ['N', 'S', 'E', 'W']) s.lanes[l] = { ...this.lanes[l], weight: this.weights[l], green_time: this._getTimer(l), light: l === this.activeLane ? 'green' : 'red' };
           return s;
         }
@@ -186,13 +360,16 @@ export function createDashboardController() {
       let cmpRunning = false, cmpInterval = null, cmpFixed = null, cmpAI = null, cmpTick = 0;
       const CMP_MAX = 60;
       let fixedState = null, aiState = null;
+      let fixedQueueTotal = 0, adaptiveQueueTotal = 0;
   
       function startComparison() {
         if (cmpRunning) return;
         const seed = Math.floor(Date.now() / 1000);
-        cmpFixed = new JsSimEngine('fixed', seed);
-        cmpAI = new JsSimEngine('dynamic', seed);
+        const demandSchedule = createComparisonDemandSchedule(seed, CMP_MAX);
+        cmpFixed = new JsSimEngine('fixed', seed, demandSchedule);
+        cmpAI = new JsSimEngine('dynamic', seed, demandSchedule);
         cmpTick = 0; cmpRunning = true;
+        fixedQueueTotal = 0; adaptiveQueueTotal = 0;
         fixedState = null; aiState = null;
         for (const k of ['N', 'S', 'E', 'W']) { cmpVehF[k] = []; cmpVehA[k] = []; }
         document.getElementById('winner-banner').classList.remove('visible');
@@ -203,6 +380,7 @@ export function createDashboardController() {
   
       function resetComparison() {
         clearInterval(cmpInterval); cmpRunning = false; cmpFixed = null; cmpAI = null; cmpTick = 0; fixedState = null; aiState = null;
+        fixedQueueTotal = 0; adaptiveQueueTotal = 0;
         for (const k of ['N', 'S', 'E', 'W']) { cmpVehF[k] = []; cmpVehA[k] = []; }
         ['vpd-fixed', 'vpd-ai'].forEach(id => document.getElementById(id).textContent = '0');
         ['bar-fixed', 'bar-ai'].forEach(id => document.getElementById(id).style.width = '0%');
@@ -219,6 +397,8 @@ export function createDashboardController() {
       function runCmpTick() {
         if (!cmpRunning || cmpTick >= CMP_MAX) { finishComparison(); return; }
         fixedState = cmpFixed.tick(); aiState = cmpAI.tick(); cmpTick++;
+        fixedQueueTotal += getTotalQueue(fixedState);
+        adaptiveQueueTotal += getTotalQueue(aiState);
   
         const pct = (cmpTick / CMP_MAX) * 100, rem = CMP_MAX - cmpTick;
         document.getElementById('compare-progress-fill').style.width = pct + '%';
@@ -247,6 +427,71 @@ export function createDashboardController() {
         updateLaneBreakdown('lane-breakdown-fixed', fixedState, 'fixed');
         updateLaneBreakdown('lane-breakdown-ai', aiState, 'ai');
       }
+
+      function getTotalQueue(state) {
+        return Object.values(state.lanes).reduce(
+          (total, lane) => total + lane.cars + lane.trucks + lane.buses,
+          0,
+        );
+      }
+
+      function buildComparisonMetric(state, queueTotal) {
+        const averageQueue = cmpTick ? queueTotal / cmpTick : null;
+        const vehiclesServed = state?.stats.vehicles_passed || 0;
+        const totalWaitSeconds = state?.wait_measurement.total_wait_seconds || 0;
+        const vehiclesMeasured = state?.wait_measurement.vehicles_measured || 0;
+        return {
+          average_wait_seconds: vehiclesMeasured
+            ? Number((totalWaitSeconds / vehiclesMeasured).toFixed(2))
+            : null,
+          total_vehicles_served: vehiclesServed,
+          average_queue_length: averageQueue === null ? null : Number(averageQueue.toFixed(2)),
+          throughput_per_minute: cmpTick ? Number((vehiclesServed * 60 / cmpTick).toFixed(2)) : null,
+          congestion_pct: averageQueue === null ? null : Number((averageQueue / 240 * 100).toFixed(1)),
+          total_wait_seconds: Number(totalWaitSeconds.toFixed(2)),
+          vehicles_measured: vehiclesMeasured,
+          vehicles_waiting_at_end: state?.wait_measurement.waiting_vehicle_count || 0,
+        };
+      }
+
+      function buildComparisonResult(status) {
+        const fixed = buildComparisonMetric(fixedState, fixedQueueTotal);
+        const adaptive = buildComparisonMetric(aiState, adaptiveQueueTotal);
+        const throughputImprovement = fixed.throughput_per_minute
+          ? (adaptive.throughput_per_minute - fixed.throughput_per_minute)
+            / fixed.throughput_per_minute * 100
+          : null;
+        const fixedAverageWait = fixed.vehicles_measured
+          ? fixed.total_wait_seconds / fixed.vehicles_measured
+          : null;
+        const adaptiveAverageWait = adaptive.vehicles_measured
+          ? adaptive.total_wait_seconds / adaptive.vehicles_measured
+          : null;
+        const waitingTimeReduction = Number.isFinite(fixedAverageWait)
+          && fixedAverageWait > 0
+          && Number.isFinite(adaptiveAverageWait)
+          ? (fixedAverageWait - adaptiveAverageWait)
+            / fixedAverageWait * 100
+          : null;
+        return {
+          source: 'comparison_demo',
+          status,
+          progress: Math.round(cmpTick / CMP_MAX * 100),
+          duration_seconds: CMP_MAX,
+          elapsed_seconds: cmpTick,
+          initial_queues_match: true,
+          demand_matches: null,
+          valid: status === 'completed',
+          fixed,
+          adaptive,
+          throughput_improvement_pct: throughputImprovement === null
+            ? null
+            : Number(throughputImprovement.toFixed(2)),
+          waiting_time_reduction_pct: waitingTimeReduction === null
+            ? null
+            : Number(waitingTimeReduction.toFixed(2)),
+        };
+      }
   
       function updateLaneBreakdown(elId, state, type) {
         const col = type === 'fixed' ? 'var(--red)' : 'var(--green)';
@@ -268,7 +513,8 @@ export function createDashboardController() {
       }
   
       function finishComparison() {
-        clearInterval(cmpInterval); cmpRunning = false;
+        cmpRunning = false;
+        clearInterval(cmpInterval);
         const btn = document.getElementById('compare-start-btn'); btn.disabled = false; btn.textContent = '▶ Run Again';
         const vF = fixedState ? fixedState.stats.vehicles_passed : 0, vA = aiState ? aiState.stats.vehicles_passed : 0;
         const diff = vF > 0 ? Math.round(((vA - vF) / vF) * 100) : 0;
@@ -293,6 +539,7 @@ export function createDashboardController() {
           document.getElementById('winner-desc').textContent = 'identical performance this round';
         }
         banner.classList.add('visible');
+        handlers.onComparisonUpdate?.(buildComparisonResult('completed'));
       }
   
       /* ===============================================================
@@ -451,7 +698,10 @@ export function createDashboardController() {
       const CW = canvas.width, CH = canvas.height, CX = CW / 2, CY = CH / 2, ROAD_W = 90, LANE_W = 28;
       const C = { road: '#1a1d2e', asphalt: '#13151f', grass: '#0d1117', green: '#00dc82', red: '#ff3b5c', white: '#f0f4ff', dim: '#3a4460', car_1: '#3b9eff', car_2: '#b06bff', car_3: '#ffb830', car_4: '#ff6b9d', truck: '#ff8c42', bus: '#00e5ff', moto: '#a8ff3e' };
       const vehicleState = { N: [], S: [], E: [], W: [] };
-      let frameCount = 0, lastTime = 0, fpsDisplay = 60;
+      const SIMULATION_FPS = 90;
+      const SIMULATION_FRAME_MS = 1000 / SIMULATION_FPS;
+      let previousFrameTime = null, lastRenderTime = 0;
+      let simulationAccumulator = 0, pendingSimulationSteps = 0;
   
       function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath(); }
   
@@ -495,7 +745,7 @@ export function createDashboardController() {
         if (!isH) ctx.fillRect(x - vw / 2 + 2, y - vh / 2 + 3, vw - 4, 5); else ctx.fillRect(x - vh / 2 + 3, y - vw / 2 + 2, 5, vw - 4);
       }
   
-      function updateAndDrawVehicles() {
+      function updateAndDrawVehicles(fixedSteps) {
         if (!simState) return;
         const LM = {
           N: { axis: 'y', dir: 1, bx: CX + LANE_W / 2, by: 0, stopY: CY - ROAD_W - 5 },
@@ -550,22 +800,24 @@ export function createDashboardController() {
           // 3. Move and draw vehicles
           let waitingIdx = 0;
           vehicleState[k].forEach(v => {
-            if (v.status === 'crossing') {
-              const spd = 2.5 * 1.5;
-              if (cfg.axis === 'y') v.y += cfg.dir * spd;
-              else v.x += cfg.dir * spd;
-            } else {
-              const spd = isG ? 2.5 : 1.5;
-              if (cfg.axis === 'y') {
-                const stop = cfg.dir > 0 ? cfg.stopY - waitingIdx * sp : cfg.stopY + waitingIdx * sp;
-                if (cfg.dir > 0) { if (v.y < stop) v.y = Math.min(stop, v.y + spd); }
-                else { if (v.y > stop) v.y = Math.max(stop, v.y - spd); }
+            if (!simState.paused && fixedSteps > 0) {
+              if (v.status === 'crossing') {
+                const spd = 2.5 * 1.5 * fixedSteps;
+                if (cfg.axis === 'y') v.y += cfg.dir * spd;
+                else v.x += cfg.dir * spd;
               } else {
-                const stop = cfg.dir < 0 ? cfg.stopX + waitingIdx * sp : cfg.stopX - waitingIdx * sp;
-                if (cfg.dir < 0) { if (v.x > stop) v.x = Math.max(stop, v.x - spd); }
-                else { if (v.x < stop) v.x = Math.min(stop, v.x + spd); }
+                const spd = (isG ? 2.5 : 1.5) * fixedSteps;
+                if (cfg.axis === 'y') {
+                  const stop = cfg.dir > 0 ? cfg.stopY - waitingIdx * sp : cfg.stopY + waitingIdx * sp;
+                  if (cfg.dir > 0) { if (v.y < stop) v.y = Math.min(stop, v.y + spd); }
+                  else { if (v.y > stop) v.y = Math.max(stop, v.y - spd); }
+                } else {
+                  const stop = cfg.dir < 0 ? cfg.stopX + waitingIdx * sp : cfg.stopX - waitingIdx * sp;
+                  if (cfg.dir < 0) { if (v.x > stop) v.x = Math.max(stop, v.x - spd); }
+                  else { if (v.x < stop) v.x = Math.min(stop, v.x + spd); }
+                }
+                waitingIdx++;
               }
-              waitingIdx++;
             }
             drawVehicle(v.x, v.y, k, v.type, v.ci);
           });
@@ -582,8 +834,29 @@ export function createDashboardController() {
       }
   
       function renderLoop(ts) {
-        const dt = ts - lastTime; if (dt > 0) fpsDisplay = Math.round(1000 / dt); lastTime = ts; frameCount++;
-        ctx.clearRect(0, 0, CW, CH); drawMainRoad(); updateAndDrawVehicles();
+        mainFrameId = requestAnimationFrame(renderLoop);
+        if (previousFrameTime === null) {
+          previousFrameTime = ts;
+          lastRenderTime = ts - SIMULATION_FRAME_MS;
+        }
+        const elapsed = Math.min(Math.max(0, ts - previousFrameTime), 250);
+        previousFrameTime = ts;
+        if (!simState || simState.paused) {
+          simulationAccumulator = 0;
+          pendingSimulationSteps = 0;
+        } else {
+          simulationAccumulator += elapsed;
+          const steps = Math.floor(simulationAccumulator / SIMULATION_FRAME_MS);
+          if (steps > 0) {
+            simulationAccumulator -= steps * SIMULATION_FRAME_MS;
+            pendingSimulationSteps += steps;
+          }
+        }
+        if (ts - lastRenderTime < SIMULATION_FRAME_MS) return;
+        lastRenderTime += Math.floor((ts - lastRenderTime) / SIMULATION_FRAME_MS) * SIMULATION_FRAME_MS;
+        const fixedSteps = pendingSimulationSteps;
+        pendingSimulationSteps = 0;
+        ctx.clearRect(0, 0, CW, CH); drawMainRoad(); updateAndDrawVehicles(fixedSteps);
         const ls = simState ? { N: simState.lanes.N?.light || 'red', S: simState.lanes.S?.light || 'red', E: simState.lanes.E?.light || 'red', W: simState.lanes.W?.light || 'red' } : { N: 'red', S: 'red', E: 'red', W: 'red' };
         drawTrafficLight(CX - ROAD_W - 22, CY - ROAD_W - 28, ls.N, 'N');
         drawTrafficLight(CX + ROAD_W + 22, CY + ROAD_W + 28, ls.S, 'S');
@@ -591,8 +864,6 @@ export function createDashboardController() {
         drawTrafficLight(CX - ROAD_W - 28, CY + ROAD_W + 22, ls.W, 'W');
         drawLaneLabels();
         if (simState?.emergency) { ctx.fillStyle = 'rgba(255,59,92,0.04)'; ctx.fillRect(0, 0, CW, CH); ctx.font = 'bold 14px Inter,sans-serif'; ctx.fillStyle = 'rgba(255,59,92,0.6)'; ctx.textAlign = 'center'; ctx.fillText('🚨 EMERGENCY CORRIDOR ACTIVE', CX, CH - 20); }
-        if (frameCount % 30 === 0) document.getElementById('sim-fps').textContent = fpsDisplay + ' FPS';
-        mainFrameId = requestAnimationFrame(renderLoop);
       }
       mainFrameId = requestAnimationFrame(renderLoop);
   
@@ -603,7 +874,7 @@ export function createDashboardController() {
       }, 33);
 
   return {
-    actions: { switchTab, startComparison, resetComparison, triggerSimCorridor, cancelSimEmergency, setQuads, useSampleAll, clearAllLanes, triggerYoloEmergency, uploadLaneVideo, useLaneSample, clearLaneVideo },
+    actions: { switchTab, startComparison, resetComparison, startAnalyticsComparison, triggerSimCorridor, cancelSimEmergency, toggleSimulation, resetSimulation, setQuads, useSampleAll, clearAllLanes, triggerYoloEmergency, uploadLaneVideo, useLaneSample, clearLaneVideo },
     dispose() {
       clearInterval(cmpInterval);
       clearInterval(frameCounterTimer);

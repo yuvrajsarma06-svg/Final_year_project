@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import parse from 'html-react-parser';
 import headerMarkup from './Header.html?raw';
 import landingMarkup from './LandingPage.html?raw';
 import comparisonMarkup from './ComparisonPage.html?raw';
 import simulationMarkup from './SimulationPage.html?raw';
 import yoloMarkup from './YoloPage.html?raw';
+import AnalyticsPage from './AnalyticsPage.jsx';
 import { createDashboardController } from './dashboardController.js';
 
 function PageMarkup({ markup }) {
@@ -41,9 +42,16 @@ function parseArgument(value, target) {
 
 export default function App() {
   const controller = useRef(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [comparison, setComparison] = useState(null);
+  const [connected, setConnected] = useState(false);
 
   useEffect(() => {
-    controller.current = createDashboardController();
+    controller.current = createDashboardController({
+      onAnalyticsUpdate: setAnalytics,
+      onComparisonUpdate: setComparison,
+      onConnectionChange: setConnected,
+    });
     return () => {
       controller.current?.dispose();
       controller.current = null;
@@ -80,6 +88,12 @@ export default function App() {
       <ComparisonPage />
       <SimulationPage />
       <YoloPage />
+      <AnalyticsPage
+        analytics={analytics}
+        comparison={comparison}
+        connected={connected}
+        onRunComparison={() => controller.current?.actions.startAnalyticsComparison()}
+      />
     </div>
   );
 }

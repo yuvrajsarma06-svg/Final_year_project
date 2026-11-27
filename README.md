@@ -10,10 +10,23 @@ The system provides an interactive dashboard where users can view traffic inform
 - **Vehicle Detection:** Detects vehicles in traffic videos using YOLOv8.
 - **Lane-wise Traffic Analysis:** Displays vehicle counts for different traffic lanes.
 - **Adaptive Signal Simulation:** Demonstrates dynamic green-time allocation based on traffic demand.
+- **Simulation Playback Controls:** Pause and resume the live intersection without resetting its queues or signal state.
 - **Fixed vs Dynamic Comparison:** Compares fixed-time and adaptive traffic signal strategies.
+- **Analytics Dashboard:** Streams measured lane congestion, vehicle counts, waiting estimates, history, threshold alerts, and a paired fixed/adaptive simulation benchmark.
 - **Interactive Dashboard:** Provides a web interface for viewing traffic conditions and simulation results.
 - **Emergency Priority Demonstration:** Includes an emergency-priority feature to explore priority-based traffic handling.
 - **Local Execution:** Runs locally without requiring paid cloud APIs.
+
+### Analytics measurements
+
+- The Analytics page uses the existing Flask-SocketIO connection. It prefers loaded YOLO lanes when detections are ready and otherwise reports fresh simulation data. Stale or missing sources are shown as unavailable.
+- YOLO congestion is the union area of detected vehicle boxes divided by the video frame area. It is an image-space occupancy estimate, not calibrated road capacity. Simulation congestion is the lane queue divided by the simulator's configured maximum queue of 60 vehicles.
+- Lane levels are low below 25%, moderate from 25% to below 50%, and high at 50% or above. An alert is added when a lane crosses 50%; another alert is generated only after that lane clears the threshold and crosses again.
+- YOLO waiting is an estimate based on per-lane IoU track IDs, vehicle movement, red-signal observations, and source-video FPS timestamps. It is not a calibrated stop-line measurement. Simulation waiting uses elapsed simulation seconds from individual arrival until service, including elapsed time for vehicles still queued at the measurement cutoff.
+- Simulation **Total arrived** is cumulative: initial startup counts starting-queue vehicles, then accepted car, truck, bus, and ambulance arrivals. Reset clears the lanes and counters and pauses the simulation; after resuming, only new accepted arrivals are counted. Vehicles remain counted after service, while arrivals rejected at queue capacity are excluded.
+- Sample video feeds loop by design; YOLO track counts describe observed video passages and may observe the same recorded vehicles again on a later loop.
+- The Analytics paired benchmark runs both backend engines for 60 simulated seconds with identical initial queues and a shared arrival schedule. The existing Comparison page keeps its client-side simulation; its completed served-vehicle, throughput, queue, congestion, and measured vehicle waiting-time results also appear in the Analytics benchmark panel. Benchmark waits include elapsed waiting for vehicles still queued at the common cutoff. Percentage improvements are `N/A` when the required denominator or measurements are unavailable.
+- The live history is bounded to 120 one-second samples. It contains only received simulation or YOLO measurements; it does not generate placeholder or random chart values.
 
 ## 🏗️ System Architecture
 
@@ -63,6 +76,7 @@ SmartFlow-AI/
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx
+│   │   ├── AnalyticsPage.jsx
 │   │   ├── main.jsx
 │   │   ├── styles.css
 │   │   └── *Page.html
@@ -73,8 +87,11 @@ SmartFlow-AI/
 │
 ├── backend/
 │   ├── app.py
+│   ├── analytics.py
 │   ├── sim_engine.py
 │   ├── yolo_engine.py
+│   ├── tests/
+│   │   └── test_analytics.py
 │   ├── yolov8n.pt
 │   ├── sample_videos/
 │   ├── templates/
@@ -152,6 +169,12 @@ cd frontend
 npm run dev
 ```
 
+Run the focused analytics backend tests from the repository root with the Python virtual environment active:
+
+```bash
+python -m unittest discover -s backend/tests -v
+```
+
 For a Flask-served production frontend, build the assets in `frontend/` before starting Flask from `backend/`:
 
 ```bash
@@ -169,7 +192,7 @@ http://127.0.0.1:5000
 
 ## 🚀 Future Scope
 
-- **Vehicle Tracking:** Implement object tracking to identify and count each vehicle only once.
+- **Calibrated Road Measurements:** Add camera calibration and stop-line regions to convert image-space detections into physical road occupancy and more precise waiting-time measurements.
 - **Improved YOLO Accuracy:** Evaluate and improve detection performance using labelled traffic video datasets.
 - **Advanced Emergency Detection:** Improve ambulance identification and emergency signal prioritization.
 - **Live CCTV Integration:** Explore integration with real-world traffic camera feeds.

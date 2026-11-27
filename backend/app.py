@@ -17,8 +17,9 @@ import random
 print("[APP] Loading engines...")
 sys.stdout.flush()
 
-from sim_engine import SimEngine
+from sim_engine import ComparisonRunner, SimEngine
 from yolo_engine import YoloEngine
+from analytics import TrafficAnalytics
 
 print("[APP] Engines imported")
 sys.stdout.flush()
@@ -43,8 +44,12 @@ if not os.path.exists(YOLO_MODEL_PATH):
 # ------------------------------------------------------------------ #
 #  Engine Instances                                                    #
 # ------------------------------------------------------------------ #
-sim = SimEngine(socketio)
-yolo_eng = YoloEngine(socketio, model_path=YOLO_MODEL_PATH)
+analytics = TrafficAnalytics(socketio)
+sim = SimEngine(socketio, on_state=analytics.update_sim)
+yolo_eng = YoloEngine(
+    socketio, model_path=YOLO_MODEL_PATH, on_state=analytics.update_yolo
+)
+analytics_comparison = ComparisonRunner(socketio)
 VIDEO_EXTENSIONS = ('.mp4', '.avi', '.mkv', '.mov')
 
 def get_random_sample_video():
@@ -185,6 +190,27 @@ def on_disconnect():
     print(f"[SOCKET] Client disconnected: {request.sid}")
 
 
+@socketio.on("pause_simulation")
+def on_pause_simulation():
+    state = sim.set_paused(True)
+    analytics.update_sim(state)
+    socketio.emit("sim_state", state)
+
+
+@socketio.on("resume_simulation")
+def on_resume_simulation():
+    state = sim.set_paused(False)
+    analytics.update_sim(state)
+    socketio.emit("sim_state", state)
+
+@socketio.on("reset_simulation")
+def on_reset_simulation():
+    state = sim.reset()
+    analytics.update_sim(state)
+    socketio.emit("sim_state", state)
+    return {"ok": True}
+
+
 @socketio.on("toggle_emergency")
 def on_toggle_emergency(data=None):
     """Simulation section emergency corridor trigger."""
@@ -194,14 +220,24 @@ def on_toggle_emergency(data=None):
     elif isinstance(data, str):
         lane = data
     sim.trigger_emergency(lane=lane)
-    emit("sim_state", sim.tick(), broadcast=True)
+    state = sim.tick()
+    analytics.update_sim(state)
+    emit("sim_state", state, broadcast=True)
 
 
 @socketio.on("cancel_emergency")
 def on_cancel_emergency():
     """Cancel simulation emergency corridor override."""
     sim.cancel_emergency()
-    emit("sim_state", sim.tick(), broadcast=True)
+    state = sim.tick()
+    analytics.update_sim(state)
+    emit("sim_state", state, broadcast=True)
+
+
+@socketio.on("start_analytics_comparison")
+def on_start_analytics_comparison():
+    """Run a paired fixed/adaptive simulation with shared traffic demand."""
+    analytics_comparison.start_comparison()
 
 
 @socketio.on("yolo_set_quads")
@@ -213,8 +249,7 @@ def on_yolo_set_quads(data):
 @socketio.on("yolo_emergency_override")
 def on_yolo_emergency():
     """Force emergency mode on YOLO engine."""
-    yolo_eng.emergency = True
-    yolo_eng._cycle_timer = 15
+    yolo_eng.force_emergency()
 
 
 # ------------------------------------------------------------------ #

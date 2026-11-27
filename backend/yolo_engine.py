@@ -13,6 +13,7 @@ import threading
 import time
 import os
 from pathlib import Path
+from analytics import LaneVehicleTracker
 
 try:
     from ultralytics import YOLO
@@ -57,6 +58,21 @@ def compute_green_time(weight):
     return max(6, min(60, int(weight * 1.2)))
 
 
+def compute_bbox_occupancy(boxes, width, height):
+    """Return image-space union occupancy for detected vehicle boxes."""
+    mask = np.zeros((height, width), dtype=np.uint8)
+    for item in boxes:
+        x1, y1, x2, y2 = item["box"]
+        cv2.rectangle(
+            mask,
+            (max(0, x1), max(0, y1)),
+            (min(width - 1, x2), min(height - 1, y2)),
+            1,
+            -1,
+        )
+    return round(float(np.count_nonzero(mask)) / (width * height) * 100, 2)
+
+
 def detect_emergency_color(frame):
     """Detect flashing red/blue (emergency lights) via HSV color masking."""
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
@@ -70,7 +86,11 @@ def detect_emergency_color(frame):
 class LaneCapture:
     """Holds state for a single lane's video feed."""
     __slots__ = ["cap", "path", "name", "loaded", "frame", "counts",
-                 "weight", "green_time", "light", "emergency", "lock"]
+                 "weight", "green_time", "light", "emergency", "lock",
+                 "fps", "video_duration", "video_segment", "timeline_offset",
+                 "frame_timestamp", "capture_frame_count", "last_raw_frame",
+                 "new_frame", "next_frame_at", "occupancy_pct", "tracker",
+                 "last_tracked_segment"]
 
     def __init__(self, name):
         self.cap        = None
@@ -84,6 +104,18 @@ class LaneCapture:
         self.light      = "red"
         self.emergency  = False
         self.lock       = threading.Lock()
+        self.fps = 30.0
+        self.video_duration = 0.0
+        self.video_segment = 0
+        self.timeline_offset = 0.0
+        self.frame_timestamp = None
+        self.capture_frame_count = 0
+        self.last_raw_frame = None
+        self.new_frame = False
+        self.next_frame_at = 0.0
+        self.occupancy_pct = None
+        self.tracker = LaneVehicleTracker(name)
+        self.last_tracked_segment = None
 
     def set_video(self, path):
         with self.lock:
@@ -92,21 +124,66 @@ class LaneCapture:
             self.cap    = cv2.VideoCapture(path)
             self.path   = path
             self.loaded = self.cap.isOpened()
+            reported_fps = self.cap.get(cv2.CAP_PROP_FPS) if self.loaded else 0
+            self.fps = reported_fps if reported_fps > 0 else 30.0
+            frame_count = self.cap.get(cv2.CAP_PROP_FRAME_COUNT) if self.loaded else 0
+            self.video_duration = frame_count / self.fps if frame_count > 0 else 0.0
+            self.video_segment += 1
+            self.timeline_offset = 0.0
+            self.frame_timestamp = None
+            self.capture_frame_count = 0
+            self.last_raw_frame = None
+            self.new_frame = False
+            self.next_frame_at = 0.0
+            self.occupancy_pct = None
+            self.last_tracked_segment = None
+            self.tracker.reset()
 
     def read_frame(self):
         """Read next frame, loop video at end. Returns BGR frame or None."""
-        if not self.cap or not self.cap.isOpened():
-            return None
         with self.lock:
+            if not self.cap or not self.cap.isOpened():
+                self.new_frame = False
+                return None
+            now = time.monotonic()
+            if self.last_raw_frame is not None and now < self.next_frame_at:
+                self.new_frame = False
+                return self.last_raw_frame
+
             ret, frame = self.cap.read()
             if not ret:
+                if self.video_duration <= 0 and self.frame_timestamp is not None:
+                    self.video_duration = self.frame_timestamp + 1.0 / self.fps
                 self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                self.video_segment += 1
+                self.timeline_offset += self.video_duration
                 ret, frame = self.cap.read()
-        return frame if ret else None
+            if not ret:
+                self.new_frame = False
+                return None
+
+            self.capture_frame_count += 1
+            frame_index = max(
+                0, int(self.cap.get(cv2.CAP_PROP_POS_FRAMES)) - 1
+            )
+            self.frame_timestamp = (
+                self.timeline_offset + frame_index / self.fps
+            )
+            self.last_raw_frame = frame
+            self.new_frame = True
+            self.next_frame_at = now + 1.0 / self.fps
+            return frame
+
+    def frame_delay(self):
+        if not self.loaded or self.last_raw_frame is None:
+            return None
+        return max(0.0, self.next_frame_at - time.monotonic())
 
     def release(self):
-        if self.cap:
-            self.cap.release()
+        with self.lock:
+            if self.cap:
+                self.cap.release()
+                self.cap = None
 
     def clear_video(self):
         with self.lock:
@@ -121,11 +198,20 @@ class LaneCapture:
             self.green_time = 6
             self.light = "red"
             self.emergency = False
+            self.frame_timestamp = None
+            self.capture_frame_count = 0
+            self.last_raw_frame = None
+            self.new_frame = False
+            self.next_frame_at = 0.0
+            self.occupancy_pct = None
+            self.last_tracked_segment = None
+            self.tracker.reset()
 
 
 class YoloEngine:
-    def __init__(self, socketio, model_path=None, n_lanes=4):
+    def __init__(self, socketio, model_path=None, n_lanes=4, on_state=None):
         self.socketio   = socketio
+        self.on_state   = on_state
         self.model      = None
         self.model_path = model_path
         self.model_ready = False
@@ -138,6 +224,8 @@ class YoloEngine:
         self.current_frame = None      # stitched JPEG bytes for MJPEG
         self.active_lane   = 0
         self._cycle_timer  = 10
+        self._cycle_remaining = 10.0
+        self._cycle_clock = None
         self.emergency     = False
         self.frame_count   = 0
 
@@ -162,6 +250,7 @@ class YoloEngine:
             candidates.append(self.model_path)
 
         for p in [
+            Path(__file__).resolve().parent / "yolov8n.pt",
             Path(r"C:\Users\tanma\smart-traffic-management\yolov8n.pt"),
             Path(r"C:\Users\tanma\Desktop\FINALPROJECT (1)\yolov8n.pt"),
             Path.home() / ".config" / "Ultralytics" / "yolov8n.pt",
@@ -240,6 +329,7 @@ class YoloEngine:
                     lane.weight = 0.0
                     lane.green_time = 6
                     lane.emergency = False
+                    lane.occupancy_pct = None
                     self.cached_boxes[i] = []
                     self.cached_counts[i] = lane.counts.copy()
                     self.cached_emerg[i] = False
@@ -247,13 +337,30 @@ class YoloEngine:
                     any_active = True
                     # Resize for speed
                     raw = cv2.resize(raw, (TILE_W, TILE_H))
-                    # Run YOLO every 3 frames per lane, or if cache is empty
-                    if self.frame_count % 10 == 0 or not self.cached_counts[i] or (lane.frame is None):
+                    should_detect = (
+                        lane.new_frame and (
+                            lane.capture_frame_count % 10 == 0
+                            or not self.cached_counts[i]
+                            or lane.frame is None
+                            or lane.last_tracked_segment != lane.video_segment
+                        )
+                    )
+                    if should_detect:
                         counts, boxes, emerg = self._detect(raw)
+                        boxes = lane.tracker.update(
+                            boxes,
+                            lane.frame_timestamp,
+                            lane.light == "red",
+                            lane.video_segment,
+                        )
+                        lane.last_tracked_segment = lane.video_segment
                         lane.counts    = counts
                         lane.weight    = compute_weight(counts)
                         lane.green_time = compute_green_time(lane.weight)
                         lane.emergency = emerg
+                        lane.occupancy_pct = compute_bbox_occupancy(
+                            boxes, TILE_W, TILE_H
+                        )
                         # Cache
                         self.cached_boxes[i]  = boxes
                         self.cached_counts[i] = counts
@@ -275,7 +382,12 @@ class YoloEngine:
                 lane_frames.append(tile)
 
             # Update cycle (pick active lane)
-            self._update_cycle()
+            source_times = [
+                self.lanes[i].frame_timestamp for i in range(self.n_lanes)
+                if self.lanes[i].loaded and
+                self.lanes[i].frame_timestamp is not None
+            ]
+            self._update_cycle(source_times)
 
             # Apply light states on tiles (overlay border glow)
             annotated_tiles = []
@@ -294,13 +406,21 @@ class YoloEngine:
 
             # Push stats every 5 frames
             if self.frame_count % 5 == 0:
-                self.socketio.emit("yolo_state", self._build_state())
+                state = self._build_state()
+                self.socketio.emit("yolo_state", state)
+                if self.on_state:
+                    self.on_state(state)
 
             # Prevent CPU hogging
             if not any_active:
                 time.sleep(0.1)
             else:
-                time.sleep(0.01)
+                delays = [
+                    self.lanes[i].frame_delay()
+                    for i in range(self.n_lanes)
+                    if self.lanes[i].frame_delay() is not None
+                ]
+                time.sleep(max(0.001, min(delays)) if delays else 0.01)
 
     # ------------------------------------------------------------------ #
     #  YOLO Detection                                                       #
@@ -428,25 +548,38 @@ class YoloEngine:
     # ------------------------------------------------------------------ #
     #  Cycle Logic                                                         #
     # ------------------------------------------------------------------ #
-    def _update_cycle(self):
-        self._cycle_timer -= 1
-        if self._cycle_timer <= 0:
+    def _update_cycle(self, source_times):
+        if not source_times:
+            self._cycle_clock = None
+            return
+
+        source_clock = sum(source_times) / len(source_times)
+        if self._cycle_clock is None:
+            self._cycle_clock = source_clock
+            return
+        elapsed = max(0.0, source_clock - self._cycle_clock)
+        self._cycle_clock = source_clock
+        self._cycle_remaining -= elapsed
+
+        if self._cycle_remaining <= 0:
             # Check for emergency on any lane
             emerg_lanes = [i for i in range(self.n_lanes) if self.lanes[i].emergency]
             if emerg_lanes:
                 self.active_lane  = emerg_lanes[0]
                 self.emergency    = True
-                self._cycle_timer = 15
+                self._cycle_remaining = 15.0
             else:
                 self.emergency = False
                 weights = [self.lanes[i].weight for i in range(self.n_lanes)]
                 self.active_lane  = int(np.argmax(weights)) if any(w > 0 for w in weights) else 0
                 best_w            = weights[self.active_lane] if weights else 5.0
-                self._cycle_timer = compute_green_time(best_w)
+                self._cycle_remaining = float(compute_green_time(best_w))
+        self._cycle_timer = max(0, int(np.ceil(self._cycle_remaining)))
 
     def force_emergency(self):
         self.emergency    = True
-        self._cycle_timer = 0
+        self._cycle_remaining = 15.0
+        self._cycle_timer = 15
         weights = [self.lanes[i].weight for i in range(self.n_lanes)]
         if any(w > 0 for w in weights):
             self.active_lane = int(np.argmax(weights))
@@ -467,6 +600,10 @@ class YoloEngine:
                 "green_time": l.green_time,
                 "light":      l.light,
                 "emergency":  l.emergency,
+                "occupancy_pct": (
+                    l.occupancy_pct if l.loaded and self.model_ready else None
+                ),
+                "tracking": l.tracker.summary(),
             })
         return {
             "quads":       quads,
