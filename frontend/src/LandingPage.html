@@ -1,0 +1,240 @@
+<!-- LANDING PAGE                                                  -->
+  <!-- ============================================================ -->
+  <section class="section landing-page active" id="sec-landing">
+
+    <!-- HERO -->
+    <div class="hero">
+      <div class="hero-bg-orb orb-1"></div>
+      <div class="hero-bg-orb orb-2"></div>
+      <div class="hero-badge">
+        <div class="status-dot"></div>Live AI System &middot; YOLOv8 + Dynamic Signal Control
+      </div>
+      <h1 class="hero-title">Stop Wasting Time<br /><span class="grad">at Red Lights.</span></h1>
+      <p class="hero-sub">Urban traffic signals haven't changed in 60&nbsp;years — they're still fixed timers. SmartFlow
+        AI reads real traffic density and allocates green time dynamically, clearing more vehicles in every cycle.</p>
+      <div class="hero-actions">
+        <button class="btn-hero-primary" data-action="switchTab('compare')">⚖️ See the Comparison</button>
+        <button class="btn-hero-secondary" data-action="switchTab('sim')">🗺️ Live Simulation</button>
+      </div>
+      <div class="hero-stats">
+        <div style="text-align:center">
+          <div class="hero-stat-val">40%</div>
+          <div class="hero-stat-label">More Vehicles Cleared</div>
+        </div>
+        <div style="text-align:center">
+          <div class="hero-stat-val">60s</div>
+          <div class="hero-stat-label">Proof Window</div>
+        </div>
+        <div style="text-align:center">
+          <div class="hero-stat-val">4</div>
+          <div class="hero-stat-label">Lanes Managed</div>
+        </div>
+        <div style="text-align:center">
+          <div class="hero-stat-val">0</div>
+          <div class="hero-stat-label">Wasted Green Seconds</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROBLEM -->
+    <div class="problem-section">
+      <div class="container">
+        <div class="section-eyebrow">⚠ The Problem</div>
+        <h2 class="section-heading">Fixed Timers<br />Cause Real Harm</h2>
+        <p class="section-desc">Every city runs signals on a fixed clock — 30&nbsp;seconds per lane, regardless of
+          actual traffic. The result is predictable: empty lanes get green time while packed lanes idle.</p>
+        <div class="problem-grid">
+          <div class="problem-card">
+            <div class="problem-icon">⏱️</div>
+            <div class="problem-title">Wasted Green Time</div>
+            <div class="problem-desc">Lanes with 0 vehicles still hold a full green phase while adjacent queues grow
+              unchecked every single cycle.</div>
+            <div class="problem-metric">
+              <div class="problem-metric-val">30s</div>
+              <div class="problem-metric-label">given to empty lanes</div>
+            </div>
+          </div>
+          <div class="problem-card">
+            <div class="problem-icon">🚗</div>
+            <div class="problem-title">Queue Overflow</div>
+            <div class="problem-desc">Heavy lanes that receive identical time as light lanes accumulate vehicles across
+              every missed cycle.</div>
+            <div class="problem-metric">
+              <div class="problem-metric-val">2×</div>
+              <div class="problem-metric-label">backlog per missed cycle</div>
+            </div>
+          </div>
+          <div class="problem-card">
+            <div class="problem-icon">💨</div>
+            <div class="problem-title">Unnecessary Emissions</div>
+            <div class="problem-desc">Idling vehicles burn fuel with zero progress. Congested intersections are major
+              city emission hotspots.</div>
+            <div class="problem-metric">
+              <div class="problem-metric-val">23%</div>
+              <div class="problem-metric-label">urban CO₂ from idling</div>
+            </div>
+          </div>
+          <div class="problem-card">
+            <div class="problem-icon">🚑</div>
+            <div class="problem-title">Emergency Delays</div>
+            <div class="problem-desc">Fixed cycles cannot react to emergency vehicles. Every second matters when lives
+              are at stake.</div>
+            <div class="problem-metric">
+              <div class="problem-metric-val">+4.6min</div>
+              <div class="problem-metric-label">avg EMS delay in congestion</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SOLUTION -->
+    <div class="solution-section">
+      <div class="container">
+        <div class="solution-grid">
+          <div>
+            <div class="section-eyebrow" style="color:var(--green)">✓ Our Solution</div>
+            <h2 class="section-heading">Dynamic Signals,<br /><span
+                style="background:linear-gradient(135deg,var(--green),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">Driven
+                by Data</span></h2>
+            <p class="section-desc">SmartFlow AI Smart Traffic System replaces fixed clocks with a weight-based algorithm. Every second, the
+              system measures real vehicle density per lane and assigns green time proportionally.</p>
+            <div class="solution-steps">
+              <div class="solution-step">
+                <div class="step-num">1</div>
+                <div>
+                  <div class="step-content-title">YOLOv8 Vehicle Detection</div>
+                  <div class="step-content-desc">Live camera feeds processed by YOLOv8 count cars, trucks, and buses in
+                    real-time with class-weighted scoring.</div>
+                </div>
+              </div>
+              <div class="solution-step">
+                <div class="step-num">2</div>
+                <div>
+                  <div class="step-content-title">Weight Calculation</div>
+                  <div class="step-content-desc">W = Cars×1 + Trucks×1.5 + Buses×2.5. Heavier vehicles earn priority.
+                    The heaviest lane gets green first.</div>
+                </div>
+              </div>
+              <div class="solution-step">
+                <div class="step-num">3</div>
+                <div>
+                  <div class="step-content-title">Adaptive Green Duration</div>
+                  <div class="step-content-desc">Green time = clamp(6, 18, Weight × 1.2). Dense lanes get up to 3× more
+                    clearance time than sparse ones.</div>
+                </div>
+              </div>
+              <div class="solution-step">
+                <div class="step-num">4</div>
+                <div>
+                  <div class="step-content-title">Emergency Corridor Override</div>
+                  <div class="step-content-desc">When an emergency vehicle is detected, all lanes instantly red and the
+                    corridor opens within one tick.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="solution-visual">
+            <div class="algo-display">
+              <div class="algo-line"><span class="algo-key">function</span> <span
+                  class="algo-highlight">computeWeight</span>(lane) {</div>
+              <div class="algo-line">&nbsp; <span class="algo-key">return</span></div>
+              <div class="algo-line">&nbsp;&nbsp;&nbsp; lane.cars &nbsp;&nbsp;&#215; <span class="algo-val">1.0</span>
+                <span class="algo-comment">// standard car</span>
+              </div>
+              <div class="algo-line">&nbsp;&nbsp;+ lane.trucks &#215; <span class="algo-val">1.5</span> <span
+                  class="algo-comment">// large vehicle</span></div>
+              <div class="algo-line">&nbsp;&nbsp;+ lane.buses &nbsp;&#215; <span class="algo-val">2.5</span>; <span
+                  class="algo-comment">// max weight</span></div>
+              <div class="algo-line">}</div>
+              <div class="algo-line">&nbsp;</div>
+              <div class="algo-line"><span class="algo-key">function</span> <span
+                  class="algo-highlight">greenDuration</span>(weight) {</div>
+              <div class="algo-line">&nbsp; <span class="algo-key">return</span> clamp(</div>
+              <div class="algo-line">&nbsp;&nbsp;&nbsp; <span
+                  class="algo-val">6</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span
+                  class="algo-comment">// min 6s</span></div>
+              <div class="algo-line">&nbsp;&nbsp;&nbsp; <span
+                  class="algo-val">18</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="algo-comment">// max
+                  18s</span></div>
+              <div class="algo-line">&nbsp;&nbsp;&nbsp; weight &#215; <span class="algo-val">1.2</span> <span
+                  class="algo-comment">// adaptive</span></div>
+              <div class="algo-line">&nbsp; );</div>
+              <div class="algo-line">}</div>
+              <div class="algo-line">&nbsp;</div>
+              <div class="algo-line"><span class="algo-comment">// Next = heaviest queue lane</span></div>
+              <div class="algo-line"><span class="algo-key">next</span> = max(weights, <span
+                  class="algo-highlight">byWeight</span>);</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEATURES -->
+    <div class="feature-strip">
+      <div class="container">
+        <div style="text-align:center;margin-bottom:48px;">
+          <div class="section-eyebrow" style="color:var(--blue)">What's inside</div>
+          <h2 class="section-heading">Full-Stack Intelligence</h2>
+        </div>
+        <div class="feature-grid">
+          <div class="feature-item">
+            <div class="feature-icon">👁️</div>
+            <div class="feature-title">YOLOv8 Vision</div>
+            <div class="feature-desc">Real-time object detection on live MJPEG streams with vehicle class recognition
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">⚖️</div>
+            <div class="feature-title">Weight Algorithm</div>
+            <div class="feature-desc">Class-weighted scoring prioritises heavy vehicles that block more road capacity
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">🔄</div>
+            <div class="feature-title">Live Comparison</div>
+            <div class="feature-desc">Side-by-side proof: AI dynamic vs fixed 30s timing on identical traffic loads
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">🚨</div>
+            <div class="feature-title">Emergency Override</div>
+            <div class="feature-desc">Instant green corridor for ambulances and fire engines, bypassing all queues</div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">📡</div>
+            <div class="feature-title">WebSocket Streaming</div>
+            <div class="feature-desc">Flask-SocketIO pushes state every second for zero-latency live dashboard updates
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">🗺️</div>
+            <div class="feature-title">Canvas Visualisation</div>
+            <div class="feature-desc">60 FPS animated intersection with vehicle sprites and real-time traffic light
+              state</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CTA -->
+    <div class="cta-section">
+      <div class="container">
+        <div class="cta-box">
+          <div class="cta-title">Ready to see the<br /><span
+              style="background:linear-gradient(135deg,var(--green),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">proof
+              in 60&nbsp;seconds?</span></div>
+          <p class="cta-desc">Run the live comparison and watch AI dynamic timing outperform fixed signals on identical
+            traffic loads.</p>
+          <div class="cta-actions">
+            <button class="btn-hero-primary" data-action="switchTab('compare')">⚖️ Run Comparison Now</button>
+            <button class="btn-hero-secondary" data-action="switchTab('yolo')">📹 YOLO Analysis</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ============================================================ -->

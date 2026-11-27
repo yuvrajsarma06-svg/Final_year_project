@@ -48,7 +48,7 @@ Traffic Videos / Sample Inputs
 
 | Component | Technologies |
 |---|---|
-| Frontend | HTML, CSS, JavaScript |
+| Frontend | React, Vite, CSS |
 | Backend | Python, Flask |
 | Computer Vision | OpenCV |
 | Object Detection | YOLOv8 (Ultralytics) |
@@ -60,16 +60,26 @@ Traffic Videos / Sample Inputs
 ```text
 SmartFlow-AI/
 │
-├── app.py
-├── sim_engine.py
-├── yolo_engine.py
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   ├── styles.css
+│   │   └── *Page.html
+│   ├── assets/
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
 │
-├── templates/
-│   └── index.html
-│
-├── static/
-│
-├── sample_videos/
+├── backend/
+│   ├── app.py
+│   ├── sim_engine.py
+│   ├── yolo_engine.py
+│   ├── yolov8n.pt
+│   ├── sample_videos/
+│   ├── templates/
+│   │   └── index.html
+│   └── static/       # Vite production build output
 │
 ├── .gitignore
 └── README.md
@@ -108,15 +118,50 @@ pip install Flask Flask-SocketIO Flask-Cors opencv-python numpy ultralytics requ
 
 ### 4. YOLO Model
 
-Ensure that the YOLOv8 Nano model weights (`yolov8n.pt`) are available in the project directory if they are not downloaded automatically by Ultralytics.
+Ensure that the YOLOv8 Nano model weights (`yolov8n.pt`) are available in `backend/` if they are not downloaded automatically by Ultralytics.
 
-### 5. Run the Application
+### 5. Install Frontend Dependencies
+
+Install Node.js, then from the repository root run:
 
 ```bash
+npm --prefix frontend install
+```
+
+### 6. Run the Application
+
+Activate the Python virtual environment, then launch Flask and Vite together from the repository root:
+
+```bash
+npm --prefix frontend run dev:stack
+```
+
+Open the Vite URL shown in the terminal. The simulation connects automatically; on the YOLO Analysis tab, click **Sample All Lanes** or upload a video to start the live feed. Vite proxies dashboard requests and Socket.IO connections to Flask on port 5000.
+
+To run the services separately instead, start Flask from the backend folder in one terminal:
+
+```bash
+cd backend
 python app.py
 ```
 
-Open your browser and visit:
+Then run Vite in another terminal:
+
+```bash
+cd frontend
+npm run dev
+```
+
+For a Flask-served production frontend, build the assets in `frontend/` before starting Flask from `backend/`:
+
+```bash
+cd frontend
+npm run build
+cd ../backend
+python app.py
+```
+
+Then visit:
 
 ```text
 http://127.0.0.1:5000

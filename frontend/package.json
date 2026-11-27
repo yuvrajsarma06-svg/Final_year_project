@@ -1,0 +1,23 @@
+{
+  "name": "smartflow-ai",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:stack": "concurrently -k \"cd ../backend && python app.py\" \"vite --host 127.0.0.1\"",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "html-react-parser": "^6.1.10",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "socket.io-client": "^4.8.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^10.0.7",
+    "vite": "^6.3.5"
+  }
+}
