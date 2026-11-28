@@ -329,6 +329,6 @@ The Vite build is written to `backend/static/`, allowing the generated assets to
 
 ## Developers
 
-- **Tonmoy Thakuria** — [GitHub profile](https://github.com/JankoDaTapo)
+- **Tonmoy Thakuria** — [GitHub profile](https://github.com/TonmoyThakuria018)
 - **Yuvraj Sarma** — [GitHub profile](https://github.com/yuvrajsarma06)
 - **Karthik Kashyap** — [GitHub profile](https://github.com/Kkashyap777)
