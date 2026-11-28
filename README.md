@@ -9,11 +9,6 @@
 </div>
 
 ---
-
-## README File
-
-This document describes the SmartFlow AI repository, including its system design, implementation details, installation instructions, runtime workflow, testing strategy, and configuration options.
-
 ## Overview
 
 SmartFlow AI is a real-time dashboard for traffic signal simulation and video-based vehicle monitoring. It combines a four-direction intersection simulator, a YOLO-powered lane analysis engine, live traffic analytics, emergency corridor control, and side-by-side fixed versus adaptive signal comparisons.
