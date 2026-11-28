@@ -1,78 +1,131 @@
 # SmartFlow AI
 
-A four-lane traffic simulation and analysis dashboard. It combines adaptive signal simulation, YOLO-based video analysis, traffic analytics, and a fixed-time comparison benchmark.
+**An intelligent traffic management and monitoring platform** that combines a real-time intersection simulation with computer-vision vehicle detection and live analytics.
+
+SmartFlow AI provides a web dashboard for observing traffic across four approaches (north, south, east, and west), comparing signal strategies, and analyzing video feeds. The React frontend receives live updates from a Flask and Socket.IO backend.
 
 ## Features
 
-- North, South, East, and West intersection simulation with adaptive signal timing.
-- YOLO vehicle detection from sample or uploaded lane videos.
-- Live congestion, vehicle count, and estimated waiting-time analytics.
-- Paired fixed-time and SmartFlow AI benchmark.
+- **Adaptive traffic simulation** with lane demand, vehicle queues, and signal timing.
+- **Traffic scenarios** including balanced traffic and rush hour.
+- **Fixed-versus-dynamic comparison** using a shared demand schedule for a fair simulation comparison.
+- **Emergency vehicle handling** with an ambulance corridor override.
+- **Video-based vehicle detection** powered by Ultralytics YOLO and OpenCV.
+- **Live video workflows** for sample feeds, uploaded videos, and annotated MJPEG output.
+- **Real-time dashboard updates** through Socket.IO, with traffic analytics and comparison results.
 
-## Technologies
+## Technology
 
-- Frontend: React, Vite, Socket.IO client
-- Backend: Python, Flask, Flask-SocketIO, OpenCV, NumPy, Ultralytics YOLO
+| Area | Stack |
+| --- | --- |
+| Frontend | React 19, Vite, Socket.IO Client |
+| Backend | Python, Flask, Flask-SocketIO, Flask-CORS |
+| Vision and data | Ultralytics YOLO, OpenCV, NumPy |
+
+## Repository layout
+
+```text
+SmartFlow-AI/
+├── backend/
+│   ├── sample_videos/       # Included sample traffic footage
+│   ├── templates/           # Flask-served HTML entry point
+│   ├── tests/               # Backend unit tests
+│   ├── analytics.py
+│   ├── smartflow_server.py  # Flask and Socket.IO application
+│   ├── traffic_simulation.py
+│   ├── vehicle_detection.py
+│   ├── vehicle_tracking.py
+│   └── video_routes.py
+├── frontend/
+│   ├── src/                 # React dashboard and simulation UI
+│   ├── package.json
+│   └── vite.config.js
+└── requirements.txt
+```
 
 ## Requirements
 
-- Python 3.10 or newer
-- Node.js 18 or newer and npm
-- A compatible PyTorch/Ultralytics setup for YOLO inference
+- Python 3.10 or later
+- Node.js 18 or later and npm
+- A machine capable of running OpenCV and the Ultralytics YOLO model
 
-## Setup and run
+The repository includes sample traffic videos. The YOLO model is not committed; Ultralytics may download the configured model on first use. You can point the backend at a local model file with `YOLO_MODEL_PATH`.
 
-From the repository root, create and activate a Python virtual environment, then install backend dependencies:
+## Getting started
+
+### 1. Install backend dependencies
+
+From the repository root, create and activate a virtual environment, then install Python packages:
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
 
-Install frontend dependencies:
+On macOS or Linux, activate with `source .venv/bin/activate` instead.
+
+### 2. Install frontend dependencies
 
 ```powershell
 cd frontend
 npm install
 ```
 
-Start the backend and Vite development server together from `frontend/`:
+### 3. Run the application
+
+From the `frontend` directory, start both the backend and Vite development server:
 
 ```powershell
 npm run dev:stack
 ```
 
-Open <http://127.0.0.1:5173>. The development server proxies API, video, and Socket.IO requests to Flask at `http://127.0.0.1:5000`.
+Open the Vite URL printed in the terminal (usually `http://127.0.0.1:5173`). The backend starts on port `5000`.
 
-To run the services separately, start `python smartflow_server.py` from `backend/` and `npm run dev` from `frontend/`.
+To run services separately, use two terminals:
 
-## YOLO model
+```powershell
+# Terminal 1: from the repository root
+python backend/smartflow_server.py
+```
 
-The application checks for `backend/yolov8n.pt` and the local Ultralytics model cache. If the model is not available, Ultralytics may download `yolov8n.pt` on first use. To select another model, set `YOLO_MODEL_PATH` before starting Flask. Set `FLASK_SECRET_KEY` to a persistent random value when deploying; local development generates a temporary key automatically.
+```powershell
+# Terminal 2: from frontend/
+npm run dev
+```
 
-## Tests and production build
+The frontend development server is configured to reach the backend on localhost. Allow the initial YOLO model setup to finish before using detection features.
+
+## Configuration
+
+| Variable | Purpose |
+| --- | --- |
+| `YOLO_MODEL_PATH` | Optional path to a local Ultralytics-compatible model file. |
+| `FLASK_SECRET_KEY` | Optional Flask secret key. A temporary random key is generated when omitted. |
+
+Set environment variables in the shell before starting the backend. Do not commit secrets or uploaded video files.
+
+## Development
+
+Build the frontend production bundle:
+
+```powershell
+cd frontend
+npm run build
+```
+
+Run frontend unit tests:
+
+```powershell
+npm test
+```
 
 Run backend tests from the repository root:
 
 ```powershell
-python -m unittest discover -s backend/tests -p "test_*.py"
+python -m unittest discover -s backend/tests
 ```
 
-Run frontend tests and build from `frontend/`:
+## Acknowledgement
 
-```powershell
-npm test
-npm run build
-```
-
-The frontend build is written to `backend/static/` for Flask to serve.
-
-## Repository layout
-
-```text
-backend/       Flask services, simulation, video analysis, tests, and sample clips
-frontend/      React dashboard, page views, styles, and Vite configuration
-requirements.txt
-```
-
+This project draws on the open-source [smart-traffic-management](https://github.com/tdizhere/smart-traffic-management) project. Review its license and retain any required notices when redistributing.
