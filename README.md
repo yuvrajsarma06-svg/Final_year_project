@@ -126,6 +126,12 @@ Run backend tests from the repository root:
 python -m unittest discover -s backend/tests
 ```
 
-## Acknowledgement
+## Developers
 
-This project draws on the open-source [smart-traffic-management](https://github.com/tdizhere/smart-traffic-management) project. Review its license and retain any required notices when redistributing.
+- **JankoDaTapo** — [GitHub profile](https://github.com/JankoDaTapo)
+- **Yuvraj Sarma** — [GitHub profile](https://github.com/yuvrajsarma06)
+- **Karthik Kashyap** — [GitHub profile](https://github.com/Kkashyap777)
+
+## License
+
+No license file is currently included. All rights are reserved by the contributors unless a license is added to this repository.
