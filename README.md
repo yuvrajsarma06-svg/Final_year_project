@@ -76,6 +76,3 @@ frontend/      React dashboard, page views, styles, and Vite configuration
 requirements.txt
 ```
 
-## Acknowledgement
-
-This project draws on the open-source [smart-traffic-management](https://github.com/tdizhere/smart-traffic-management) project. Review its license and retain any required notices when redistributing.
