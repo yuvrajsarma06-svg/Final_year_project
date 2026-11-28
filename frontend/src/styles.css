@@ -1,23 +1,23 @@
     :root {
-      --bg-base: #0c0e12;
-      --bg-panel: #121620;
-      --bg-glass: rgba(38, 46, 63, 0.15);
-      --border: #262e3f;
-      --green: #00e676;
-      --green-dim: rgba(0, 230, 118, 0.1);
-      --red: #ff1744;
-      --red-dim: rgba(255, 23, 68, 0.1);
-      --amber: #ffb300;
-      --blue: #3b9eff;
-      --cyan: #00e5ff;
-      --text-primary: #f5f7fa;
-      --text-muted: #7b8b9a;
-      --text-dim: #3e4a5f;
-      --font: 'Space Grotesk', sans-serif;
-      --font-display: 'Share Tech Mono', monospace;
+      --bg-base: #000000;
+      --bg-panel: #1a1a1a;
+      --bg-glass: rgba(26, 26, 26, 0.8);
+      --border: #3c3c3c;
+      --green: #0fa336;
+      --green-dim: rgba(15, 163, 54, 0.14);
+      --red: #e22718;
+      --red-dim: rgba(226, 39, 24, 0.14);
+      --amber: #f4b400;
+      --blue: #0066b1;
+      --cyan: #1c69d4;
+      --text-primary: #ffffff;
+      --text-muted: #7e7e7e;
+      --text-dim: #7e7e7e;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --mono: 'JetBrains Mono', monospace;
       --radius: 0px;
-      --radius-sm: 0px;
+      --radius-sm: 4px;
       --transition: 0.15s ease-in-out;
     }
 
@@ -37,12 +37,9 @@
       background: var(--bg-base);
       color: var(--text-primary);
       font-family: var(--font);
-      font-size: 14px;
+      font-size: 16px;
+      font-weight: 300;
       line-height: 1.5;
-      background-image:
-        linear-gradient(rgba(38, 46, 63, 0.05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(38, 46, 63, 0.05) 1px, transparent 1px);
-      background-size: 30px 30px;
     }
 
     /* HEADER */
@@ -74,12 +71,33 @@
       width: 32px;
       height: 32px;
       border-radius: 0;
-      border: 1px solid var(--cyan);
+      border: 1px solid var(--border);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      font-size: 15px;
+      gap: 2px;
       flex-shrink: 0;
+      background: var(--bg-panel);
+    }
+
+    .logo-icon i {
+      display: block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .traffic-light-red {
+      background: var(--red);
+    }
+
+    .traffic-light-amber {
+      background: var(--amber);
+    }
+
+    .traffic-light-green {
+      background: var(--green);
     }
 
     .logo span {
@@ -1005,9 +1023,12 @@
     }
 
     .problem-icon {
-      font-size: 24px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
       margin-bottom: 12px;
-      color: var(--red);
+      color: var(--text-muted);
     }
 
     .problem-title {
@@ -1161,7 +1182,7 @@
 
     .feature-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
     }
 
@@ -1176,15 +1197,7 @@
     }
 
     .feature-item::before {
-      content: '';
-      position: absolute;
-      top: -1px;
-      right: -1px;
-      width: 6px;
-      height: 6px;
-      border-color: var(--border);
-      border-style: solid;
-      border-width: 1px 1px 0 0;
+      content: none;
     }
 
     .feature-item:hover {
@@ -1193,9 +1206,11 @@
     }
 
     .feature-icon {
-      font-size: 22px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
       margin-bottom: 12px;
-      color: var(--cyan);
+      color: var(--text-muted);
     }
 
     .feature-title {
@@ -2140,5 +2155,322 @@
       .analytics-live-status {
         white-space: normal;
       }
+
+      .feature-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media(min-width:541px) and (max-width:900px) {
+      .feature-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* BMW M-inspired system: motorsport chrome, precise type, and M-stripe accents. */
+    header {
+      position: sticky;
+      background: #000;
+      border-bottom-color: var(--hairline-strong, #262626);
+    }
+
+    header::after {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #0066b1 0 33.33%, #1c69d4 33.33% 66.66%, #e22718 66.66% 100%);
+      content: '';
+    }
+
+    .logo,
+    .tab-btn {
+      color: #fff;
+    }
+
+    .logo-icon,
+    .tab-btn,
+    .card,
+    .analytics-panel,
+    .analytics-summary-card,
+    .problem-card,
+    .feature-item,
+    .solution-visual,
+    .canvas-wrap,
+    .lane-card,
+    .stat-mini,
+    .vpd-card,
+    .compare-timer-card,
+    .bar-race-section,
+    .winner-banner,
+    .btn,
+    .btn-hero-primary,
+    .btn-hero-secondary,
+    .btn-emergency,
+    .btn-cancel-emerg,
+    .btn-corridor,
+    .quad-btn,
+    .analytics-run-button,
+    .section-badge,
+    .hero-badge,
+    .analytics-source-label,
+    .analytics-live-status {
+      border-radius: 0;
+    }
+
+    .card::before,
+    .card::after,
+    .problem-card::before,
+    .cta-box::before {
+      content: none;
+    }
+
+    .hero,
+    .problem-section,
+    .solution-section,
+    .feature-strip,
+    .cta-section {
+      background: #000;
+    }
+
+    .problem-section,
+    .feature-strip {
+      border-color: #262626;
+    }
+
+    .hero::before,
+    .hero-bg-orb {
+      display: none;
+    }
+
+    .hero-title,
+    .section-heading,
+    .section-title {
+      color: #fff;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .hero-title .grad,
+    .landing-accent {
+      color: #fff;
+      background: none;
+      -webkit-text-fill-color: currentColor;
+      text-shadow: none;
+    }
+
+    .hero-sub,
+    .section-desc,
+    .problem-desc,
+    .feature-desc,
+    .step-content-desc,
+    .analytics-section-subtitle {
+      color: #bbbbbb;
+    }
+
+    .hero-badge,
+    .section-eyebrow,
+    .hero-stat-label,
+    .section-title,
+    .analytics-section-eyebrow,
+    .analytics-summary-label,
+    .analytics-summary-note,
+    .analytics-panel-heading h2 {
+      font-family: var(--font-display);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .tab-btn {
+      border-color: transparent;
+      background: transparent;
+      color: #bbbbbb;
+      font: 400 14px var(--font);
+      letter-spacing: 0.5px;
+      text-transform: none;
+    }
+
+    .tab-btn.active {
+      border-color: transparent;
+      background: transparent;
+      color: #fff;
+    }
+
+    .tab-btn:hover:not(.active) {
+      color: #fff;
+    }
+
+    .btn,
+    .btn-hero-primary,
+    .btn-hero-secondary,
+    .analytics-run-button {
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    .btn-primary,
+    .btn-hero-primary,
+    .analytics-run-button:not(:disabled) {
+      border-color: #fff;
+      background: transparent;
+      color: #fff;
+    }
+
+    .btn-primary:hover,
+    .btn-hero-primary:hover,
+    .analytics-run-button:hover:not(:disabled) {
+      border-color: #fff;
+      background: #fff;
+      color: #000;
+      box-shadow: none;
+    }
+
+    .problem-card:hover,
+    .feature-item:hover {
+      border-color: #3c3c3c;
+      box-shadow: none;
+    }
+
+    .btn-primary:active,
+    .btn-hero-primary:active,
+    .btn-hero-secondary:active,
+    .analytics-run-button:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .btn-primary:focus-visible,
+    .btn-hero-primary:focus-visible,
+    .analytics-run-button:focus-visible {
+      outline: 2px solid #1c69d4;
+      outline-offset: 2px;
+    }
+
+    .btn-hero-secondary,
+    .btn-secondary {
+      border-color: #7e7e7e;
+      background: transparent;
+      color: #fff;
+    }
+
+    .btn-hero-secondary:hover,
+    .btn-secondary:hover {
+      border-color: #fff;
+      background: #1a1a1a;
+      color: #fff;
+      box-shadow: none;
+    }
+
+    .btn-emergency,
+    .btn-corridor {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .btn-emergency:hover,
+    .btn-corridor:hover {
+      background: var(--red);
+      color: #fff;
+      box-shadow: none;
+    }
+
+    .problem-card,
+    .feature-item,
+    .lane-card,
+    .stat-mini,
+    .analytics-summary-card,
+    .analytics-panel,
+    .vpd-card,
+    .compare-timer-card,
+    .bar-race-section,
+    .cta-box {
+      border-color: #3c3c3c;
+      background: #1a1a1a;
+      box-shadow: none;
+    }
+
+    .problem-title,
+    .problem-desc,
+    .problem-metric-label,
+    .feature-title,
+    .feature-desc,
+    .step-content-title {
+      color: #e6e6e6;
+    }
+
+    .problem-metric-val,
+    .hero-stat-val,
+    .stat-mini-val,
+    .analytics-summary-value {
+      color: #fff;
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .solution-visual {
+      border-color: #262626;
+      background: #0d0d0d;
+      --text-muted: #bbbbbb;
+      --text-dim: #7e7e7e;
+      --text-primary: #fff;
+    }
+
+    .solution-visual::before {
+      background: #0d0d0d;
+    }
+
+    .algo-key {
+      color: #1c69d4;
+    }
+
+    .algo-highlight {
+      color: #e22718;
+    }
+
+    .algo-val {
+      color: #e6e6e6;
+    }
+
+    .cta-section {
+      border-top: 1px solid #262626;
+    }
+
+    .cta-box {
+      border: 0;
+      background: transparent;
+    }
+
+    .cta-title,
+    .cta-desc {
+      color: #fff;
+    }
+
+    .analytics-panel-heading h2 {
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .analytics-summary-card {
+      border-left-width: 1px;
+    }
+
+    .analytics-live-status.is-live {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .canvas-wrap,
+    .video-wrapper {
+      border-color: #3c3c3c;
+    }
+
+    :focus-visible {
+      outline: 2px solid #1c69d4;
+      outline-offset: 2px;
     }
   

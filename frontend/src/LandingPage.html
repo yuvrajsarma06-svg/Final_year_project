@@ -7,31 +7,31 @@
       <div class="hero-bg-orb orb-1"></div>
       <div class="hero-bg-orb orb-2"></div>
       <div class="hero-badge">
-        <div class="status-dot"></div>Live AI System &middot; YOLOv8 + Dynamic Signal Control
+        <div class="status-dot"></div>Local Demo &middot; Traffic Simulation &middot; YOLOv8
       </div>
-      <h1 class="hero-title">Stop Wasting Time<br /><span class="grad">at Red Lights.</span></h1>
-      <p class="hero-sub">Urban traffic signals haven't changed in 60&nbsp;years — they're still fixed timers. SmartFlow
-        AI reads real traffic density and allocates green time dynamically, clearing more vehicles in every cycle.</p>
+      <h1 class="hero-title">Understand Traffic.<br /><span class="grad">Test Adaptive Signals.</span></h1>
+      <p class="hero-sub">Explore a four-lane intersection simulation, analyze uploaded or sample traffic video with
+        YOLOv8, and review source-aware congestion, waiting estimates, and fixed-versus-adaptive results.</p>
       <div class="hero-actions">
-        <button class="btn-hero-primary" data-action="switchTab('compare')">⚖️ See the Comparison</button>
-        <button class="btn-hero-secondary" data-action="switchTab('sim')">🗺️ Live Simulation</button>
+        <button class="btn-hero-primary" data-action="switchTab('analytics')">Open Analytics</button>
+        <button class="btn-hero-secondary" data-action="switchTab('sim')">Explore Simulation</button>
       </div>
       <div class="hero-stats">
         <div style="text-align:center">
-          <div class="hero-stat-val">40%</div>
-          <div class="hero-stat-label">More Vehicles Cleared</div>
+          <div class="hero-stat-val">4</div>
+          <div class="hero-stat-label">Simulation Lanes</div>
+        </div>
+        <div style="text-align:center">
+          <div class="hero-stat-val">6–12s</div>
+          <div class="hero-stat-label">Adaptive Green Range</div>
         </div>
         <div style="text-align:center">
           <div class="hero-stat-val">60s</div>
-          <div class="hero-stat-label">Proof Window</div>
+          <div class="hero-stat-label">Paired Benchmark</div>
         </div>
         <div style="text-align:center">
-          <div class="hero-stat-val">4</div>
-          <div class="hero-stat-label">Lanes Managed</div>
-        </div>
-        <div style="text-align:center">
-          <div class="hero-stat-val">0</div>
-          <div class="hero-stat-label">Wasted Green Seconds</div>
+          <div class="hero-stat-val">120</div>
+          <div class="hero-stat-label">History Samples Max</div>
         </div>
       </div>
     </div>
@@ -39,49 +39,49 @@
     <!-- PROBLEM -->
     <div class="problem-section">
       <div class="container">
-        <div class="section-eyebrow">⚠ The Problem</div>
-        <h2 class="section-heading">Fixed Timers<br />Cause Real Harm</h2>
-        <p class="section-desc">Every city runs signals on a fixed clock — 30&nbsp;seconds per lane, regardless of
-          actual traffic. The result is predictable: empty lanes get green time while packed lanes idle.</p>
+        <div class="section-eyebrow">Traffic, Made Observable</div>
+        <h2 class="section-heading">One Dashboard.<br />Two Data Sources.</h2>
+        <p class="section-desc">Use simulated lane queues or video-based detections to explore traffic conditions.
+          Measurements are demonstration estimates, not calibrated readings from live roads.</p>
         <div class="problem-grid">
           <div class="problem-card">
-            <div class="problem-icon">⏱️</div>
-            <div class="problem-title">Wasted Green Time</div>
-            <div class="problem-desc">Lanes with 0 vehicles still hold a full green phase while adjacent queues grow
-              unchecked every single cycle.</div>
+            <div class="problem-icon">01</div>
+            <div class="problem-title">Inspect Lane Demand</div>
+            <div class="problem-desc">See vehicle counts and queue weights in the simulation, or analyze cars,
+              motorcycles, buses, and trucks in a video.</div>
             <div class="problem-metric">
-              <div class="problem-metric-val">30s</div>
-              <div class="problem-metric-label">given to empty lanes</div>
+              <div class="problem-metric-val">SIM + YOLO</div>
+              <div class="problem-metric-label">available data sources</div>
             </div>
           </div>
           <div class="problem-card">
-            <div class="problem-icon">🚗</div>
-            <div class="problem-title">Queue Overflow</div>
-            <div class="problem-desc">Heavy lanes that receive identical time as light lanes accumulate vehicles across
-              every missed cycle.</div>
+            <div class="problem-icon">02</div>
+            <div class="problem-title">Explore Adaptive Timing</div>
+            <div class="problem-desc">The simulation varies green phases based on lane weights and includes wait-aware
+              priority for lanes that have waited longer.</div>
             <div class="problem-metric">
-              <div class="problem-metric-val">2×</div>
-              <div class="problem-metric-label">backlog per missed cycle</div>
+              <div class="problem-metric-val">6–12s</div>
+              <div class="problem-metric-label">adaptive phase range</div>
             </div>
           </div>
           <div class="problem-card">
-            <div class="problem-icon">💨</div>
-            <div class="problem-title">Unnecessary Emissions</div>
-            <div class="problem-desc">Idling vehicles burn fuel with zero progress. Congested intersections are major
-              city emission hotspots.</div>
+            <div class="problem-icon">03</div>
+            <div class="problem-title">Compare Signal Strategies</div>
+            <div class="problem-desc">Compare fixed 30-second timing with adaptive control over matched simulated
+              demand, then review the measured outcome.</div>
             <div class="problem-metric">
-              <div class="problem-metric-val">23%</div>
-              <div class="problem-metric-label">urban CO₂ from idling</div>
+              <div class="problem-metric-val">60s</div>
+              <div class="problem-metric-label">benchmark duration</div>
             </div>
           </div>
           <div class="problem-card">
-            <div class="problem-icon">🚑</div>
-            <div class="problem-title">Emergency Delays</div>
-            <div class="problem-desc">Fixed cycles cannot react to emergency vehicles. Every second matters when lives
-              are at stake.</div>
+            <div class="problem-icon">04</div>
+            <div class="problem-title">Review Measured Results</div>
+            <div class="problem-desc">Track recent congestion history, lane-level alerts, and estimated vehicle wait
+              in the Analytics dashboard.</div>
             <div class="problem-metric">
-              <div class="problem-metric-val">+4.6min</div>
-              <div class="problem-metric-label">avg EMS delay in congestion</div>
+              <div class="problem-metric-val">120</div>
+              <div class="problem-metric-label">recent samples retained</div>
             </div>
           </div>
         </div>
@@ -93,43 +93,41 @@
       <div class="container">
         <div class="solution-grid">
           <div>
-            <div class="section-eyebrow" style="color:var(--green)">✓ Our Solution</div>
-            <h2 class="section-heading">Dynamic Signals,<br /><span
-                style="background:linear-gradient(135deg,var(--green),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">Driven
-                by Data</span></h2>
-            <p class="section-desc">SmartFlow AI Smart Traffic System replaces fixed clocks with a weight-based algorithm. Every second, the
-              system measures real vehicle density per lane and assigns green time proportionally.</p>
+            <div class="section-eyebrow" style="color:var(--green)">How It Works</div>
+            <h2 class="section-heading">From Inputs<br /><span class="landing-accent">To Insights</span></h2>
+            <p class="section-desc">SmartFlow combines a controllable simulator with local video analysis. Switch
+              between them to see how each source feeds signal decisions and analytics.</p>
             <div class="solution-steps">
               <div class="solution-step">
                 <div class="step-num">1</div>
                 <div>
-                  <div class="step-content-title">YOLOv8 Vehicle Detection</div>
-                  <div class="step-content-desc">Live camera feeds processed by YOLOv8 count cars, trucks, and buses in
-                    real-time with class-weighted scoring.</div>
+                  <div class="step-content-title">Choose a Traffic Source</div>
+                  <div class="step-content-desc">Run the four-lane simulation or load a bundled sample or uploaded
+                    video in YOLO Analysis.</div>
                 </div>
               </div>
               <div class="solution-step">
                 <div class="step-num">2</div>
                 <div>
-                  <div class="step-content-title">Weight Calculation</div>
-                  <div class="step-content-desc">W = Cars×1 + Trucks×1.5 + Buses×2.5. Heavier vehicles earn priority.
-                    The heaviest lane gets green first.</div>
+                  <div class="step-content-title">Measure Lane Conditions</div>
+                  <div class="step-content-desc">Inspect simulated queues or YOLO vehicle counts and image-space
+                    occupancy estimates for each active lane.</div>
                 </div>
               </div>
               <div class="solution-step">
                 <div class="step-num">3</div>
                 <div>
-                  <div class="step-content-title">Adaptive Green Duration</div>
-                  <div class="step-content-desc">Green time = clamp(6, 18, Weight × 1.2). Dense lanes get up to 3× more
-                    clearance time than sparse ones.</div>
+                  <div class="step-content-title">Apply Signal Timing</div>
+                  <div class="step-content-desc">Adaptive simulation phases use lane weights and wait time; fixed
+                    timing provides a 30-second round-robin baseline.</div>
                 </div>
               </div>
               <div class="solution-step">
                 <div class="step-num">4</div>
                 <div>
-                  <div class="step-content-title">Emergency Corridor Override</div>
-                  <div class="step-content-desc">When an emergency vehicle is detected, all lanes instantly red and the
-                    corridor opens within one tick.</div>
+                  <div class="step-content-title">Review the Results</div>
+                  <div class="step-content-desc">Use the paired benchmark and analytics panels to review throughput,
+                    estimated waiting, congestion history, and alerts.</div>
                 </div>
               </div>
             </div>
@@ -155,16 +153,16 @@
                   class="algo-val">6</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span
                   class="algo-comment">// min 6s</span></div>
               <div class="algo-line">&nbsp;&nbsp;&nbsp; <span
-                  class="algo-val">18</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="algo-comment">// max
-                  18s</span></div>
+                  class="algo-val">12</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="algo-comment">// max
+                  12s</span></div>
               <div class="algo-line">&nbsp;&nbsp;&nbsp; weight &#215; <span class="algo-val">1.2</span> <span
                   class="algo-comment">// adaptive</span></div>
               <div class="algo-line">&nbsp; );</div>
               <div class="algo-line">}</div>
               <div class="algo-line">&nbsp;</div>
-              <div class="algo-line"><span class="algo-comment">// Next = heaviest queue lane</span></div>
-              <div class="algo-line"><span class="algo-key">next</span> = max(weights, <span
-                  class="algo-highlight">byWeight</span>);</div>
+              <div class="algo-line"><span class="algo-comment">// Wait-aware checks can override normal lane order</span></div>
+              <div class="algo-line"><span class="algo-key">next</span> = _pick_next_lane();</div>
+              <div class="algo-line"><span class="algo-key">if</span> overdue: _prioritize_overdue_lane();</div>
             </div>
           </div>
         </div>
@@ -175,44 +173,50 @@
     <div class="feature-strip">
       <div class="container">
         <div style="text-align:center;margin-bottom:48px;">
-          <div class="section-eyebrow" style="color:var(--blue)">What's inside</div>
-          <h2 class="section-heading">Full-Stack Intelligence</h2>
+          <div class="section-eyebrow" style="color:var(--blue)">Platform Overview</div>
+          <h2 class="section-heading">Tools for Traffic Analysis</h2>
         </div>
         <div class="feature-grid">
           <div class="feature-item">
-            <div class="feature-icon">👁️</div>
-            <div class="feature-title">YOLOv8 Vision</div>
-            <div class="feature-desc">Real-time object detection on live MJPEG streams with vehicle class recognition
+            <div class="feature-icon">VISION</div>
+            <div class="feature-title">Video Analysis</div>
+            <div class="feature-desc">Analyze uploaded or bundled videos with YOLOv8 vehicle classes: cars,
+              motorcycles, buses, and trucks.
             </div>
           </div>
           <div class="feature-item">
-            <div class="feature-icon">⚖️</div>
-            <div class="feature-title">Weight Algorithm</div>
-            <div class="feature-desc">Class-weighted scoring prioritises heavy vehicles that block more road capacity
+            <div class="feature-icon">WEIGHTING</div>
+            <div class="feature-title">Adaptive Simulation</div>
+            <div class="feature-desc">Explore lane weights, 6–12 second green phases, and wait-aware priority in a
+              four-lane intersection.
             </div>
           </div>
           <div class="feature-item">
-            <div class="feature-icon">🔄</div>
-            <div class="feature-title">Live Comparison</div>
-            <div class="feature-desc">Side-by-side proof: AI dynamic vs fixed 30s timing on identical traffic loads
+            <div class="feature-icon">COMPARISON</div>
+            <div class="feature-title">Paired Comparison</div>
+            <div class="feature-desc">Compare fixed 30-second timing with adaptive control over matched simulated
+              demand.
             </div>
           </div>
           <div class="feature-item">
-            <div class="feature-icon">🚨</div>
-            <div class="feature-title">Emergency Override</div>
-            <div class="feature-desc">Instant green corridor for ambulances and fire engines, bypassing all queues</div>
-          </div>
-          <div class="feature-item">
-            <div class="feature-icon">📡</div>
-            <div class="feature-title">WebSocket Streaming</div>
-            <div class="feature-desc">Flask-SocketIO pushes state every second for zero-latency live dashboard updates
+            <div class="feature-icon">PRIORITY</div>
+            <div class="feature-title">Emergency Demo</div>
+            <div class="feature-desc">Trigger a simulation corridor manually or inspect red-and-blue light-color
+              cues in video.
             </div>
           </div>
           <div class="feature-item">
-            <div class="feature-icon">🗺️</div>
-            <div class="feature-title">Canvas Visualisation</div>
-            <div class="feature-desc">60 FPS animated intersection with vehicle sprites and real-time traffic light
-              state</div>
+            <div class="feature-icon">STREAMING</div>
+            <div class="feature-title">Live Analytics</div>
+            <div class="feature-desc">View recent congestion history, lane alerts, vehicle counts, and source-specific
+              waiting estimates.
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-icon">SIMULATION</div>
+            <div class="feature-title">Intersection View</div>
+            <div class="feature-desc">Follow the active lane, signal phase, vehicle queues, and simulated arrivals
+              on the intersection canvas.</div>
           </div>
         </div>
       </div>
@@ -222,14 +226,12 @@
     <div class="cta-section">
       <div class="container">
         <div class="cta-box">
-          <div class="cta-title">Ready to see the<br /><span
-              style="background:linear-gradient(135deg,var(--green),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">proof
-              in 60&nbsp;seconds?</span></div>
-          <p class="cta-desc">Run the live comparison and watch AI dynamic timing outperform fixed signals on identical
-            traffic loads.</p>
+          <div class="cta-title">Explore the<br /><span class="landing-accent">SmartFlow Demo</span></div>
+          <p class="cta-desc">Switch between simulation, video analysis, comparison, and analytics. This is an
+            educational demonstration; measurements are estimates and it does not control public-road signals.</p>
           <div class="cta-actions">
-            <button class="btn-hero-primary" data-action="switchTab('compare')">⚖️ Run Comparison Now</button>
-            <button class="btn-hero-secondary" data-action="switchTab('yolo')">📹 YOLO Analysis</button>
+            <button class="btn-hero-primary" data-action="switchTab('compare')">Compare Signal Modes</button>
+            <button class="btn-hero-secondary" data-action="switchTab('yolo')">Open Video Analysis</button>
           </div>
         </div>
       </div>

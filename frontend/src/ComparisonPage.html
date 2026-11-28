@@ -7,21 +7,20 @@
     <div
       style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 24px;margin-bottom:24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
       <div style="flex:1;min-width:200px;">
-        <div style="font-weight:700;margin-bottom:4px;">Same traffic load. Same 60-second window. Different signal
-          rules.</div>
+        <div style="font-weight:700;margin-bottom:4px;">Same traffic load. Identical conditions. Different signal strategies.</div>
         <div style="color:var(--text-muted);font-size:13px;">Both simulations start with identical random vehicle counts
           seeded from the same value. Watch vehicles-passed diverge in real time.</div>
       </div>
       <button class="btn btn-primary" id="compare-start-btn" data-action="startComparison()"
-        style="flex-shrink:0;padding:12px 28px;font-size:14px;">▶ Start Comparison</button>
-      <button class="btn btn-secondary" id="compare-reset-btn" data-action="resetComparison()" style="flex-shrink:0;">↺
+        style="flex-shrink:0;padding:12px 28px;font-size:14px;">Start Comparison</button>
+      <button class="btn btn-secondary" id="compare-reset-btn" data-action="resetComparison()" style="flex-shrink:0;">
         Reset</button>
     </div>
 
     <!-- Progress bar -->
     <div class="sim-progress-wrap">
       <div class="sim-progress-header">
-        <div class="sim-progress-title">📊 Simulation Progress</div>
+        <div class="sim-progress-title">Simulation Progress</div>
         <div class="sim-progress-time" id="compare-time-remaining">00:60</div>
       </div>
       <div class="progress-track">
@@ -31,7 +30,7 @@
 
     <!-- Winner banner -->
     <div class="winner-banner" id="winner-banner">
-      <h2 id="winner-title">🏆 AI Dynamic Timing Wins!</h2>
+      <h2 id="winner-title">AI Dynamic Timing Wins</h2>
       <div class="winner-pct" id="winner-pct">+0%</div>
       <p id="winner-desc" style="color:var(--text-muted);font-size:14px;margin-top:6px;">more vehicles cleared compared
         to fixed 30-second timing</p>
@@ -40,12 +39,12 @@
     <!-- Big vehicle counters -->
     <div class="vehicles-passed-display">
       <div class="vpd-card vpd-fixed">
-        <div class="vpd-label">🔴 Fixed 30s Timer</div>
+        <div class="vpd-label">Fixed 30s Timer</div>
         <div class="vpd-number" id="vpd-fixed">0</div>
         <div class="vpd-sublabel">vehicles passed</div>
       </div>
       <div class="vpd-card vpd-ai">
-        <div class="vpd-label">🟢 AI Dynamic Timer</div>
+        <div class="vpd-label">AI Dynamic Timer</div>
         <div class="vpd-number" id="vpd-ai">0</div>
         <div class="vpd-sublabel">vehicles passed</div>
       </div>
@@ -53,7 +52,7 @@
 
     <!-- Bar race -->
     <div class="bar-race-section">
-      <div class="bar-race-title">📈 Vehicles Passed — Live Race Chart</div>
+      <div class="bar-race-title">Vehicles Passed — Live Race Chart</div>
       <div class="bar-race-row">
         <div class="bar-race-label">Fixed 30s</div>
         <div class="bar-race-track">
@@ -122,7 +121,7 @@
       <div>
         <div class="compare-col-header compare-fixed-header">
           <div>
-            <div class="compare-col-title">🔴 Fixed 30s Timer</div>
+            <div class="compare-col-title">Fixed 30s Timer</div>
             <div class="compare-col-subtitle">Traditional round-robin · Every lane gets exactly 30 seconds</div>
           </div>
           <div class="compare-badge badge-fixed">FIXED</div>
@@ -137,7 +136,7 @@
       <div>
         <div class="compare-col-header compare-ai-header">
           <div>
-            <div class="compare-col-title">🟢 AI Dynamic Timer</div>
+            <div class="compare-col-title">AI Dynamic Timer</div>
             <div class="compare-col-subtitle">Weight-based priority · Heaviest lane gets green first</div>
           </div>
           <div class="compare-badge badge-ai">AI</div>

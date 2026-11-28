@@ -1,17 +1,21 @@
 <!-- HEADER -->
   <header>
     <div class="logo" data-action="switchTab('landing')">
-      <div class="logo-icon">🚦</div>
+      <div class="logo-icon" aria-hidden="true">
+        <i class="traffic-light-red"></i>
+        <i class="traffic-light-amber"></i>
+        <i class="traffic-light-green"></i>
+      </div>
       <div>SmartFlow AI<span>Smart Traffic System</span></div>
     </div>
     <div class="tabs">
-      <button class="tab-btn active" id="tab-landing" data-action="switchTab('landing')">🏠 Home</button>
-      <button class="tab-btn" id="tab-compare" data-action="switchTab('compare')">⚖️ Compare</button>
+      <button class="tab-btn active" id="tab-landing" data-action="switchTab('landing')">Home</button>
+      <button class="tab-btn" id="tab-compare" data-action="switchTab('compare')">Benchmark</button>
       <button class="tab-btn" id="tab-sim" data-action="switchTab('sim')">
         <div class="status-dot" id="sim-dot"></div>Simulation
       </button>
       <button class="tab-btn" id="tab-yolo" data-action="switchTab('yolo')">
-        <div class="status-dot" id="yolo-dot" style="background:var(--amber)"></div>YOLO Analysis
+        <div class="status-dot" id="yolo-dot" style="background:var(--amber)"></div>YOLO
       </button>
       <button class="tab-btn" id="tab-analytics" data-action="switchTab('analytics')">Analytics</button>
     </div>

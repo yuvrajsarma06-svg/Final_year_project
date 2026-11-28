@@ -2,20 +2,20 @@
   <!-- ============================================================ -->
   <section class="section" id="sec-sim">
     <h1 class="section-title">4-Way Intersection Simulation <span class="section-badge" id="sim-live-badge">Live</span></h1>
-    <div id="sim-emergency-banner" class="emergency-banner"><span class="emerg-icon">🚨</span>EMERGENCY CORRIDOR ACTIVE
+    <div id="sim-emergency-banner" class="emergency-banner">EMERGENCY CORRIDOR ACTIVE
       — ALL NON-PRIORITY LANES HALTED</div>
     <div class="sim-grid">
       <div>
         <div class="card">
           <div class="card-header sim-map-header">
-            <div class="card-title">🗺️ Intersection Map</div>
+            <div class="card-title">Intersection Map</div>
             <div class="sim-map-controls">
               <span style="font-size:12px;color:var(--text-muted);" id="sim-fps">90 FPS updates</span>
               <button class="btn btn-primary sim-play-pause" id="sim-play-pause" type="button"
-                data-action="toggleSimulation()" aria-label="Pause simulation" aria-pressed="false">⏸ Pause</button>
+                data-action="toggleSimulation()" aria-label="Pause simulation" aria-pressed="false">Pause</button>
               <button class="btn btn-secondary sim-reset" id="sim-reset" type="button"
                 data-action="resetSimulation()" aria-label="Reset simulation"
-                title="Reset the simulation and its statistics">↻ Reset</button>
+                title="Reset the simulation and its statistics">Reset</button>
             </div>
           </div>
           <div class="card-body" style="padding:12px;">
@@ -26,7 +26,7 @@
       <div style="display:flex;flex-direction:column;gap:16px;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">📈 Statistics</div>
+            <div class="card-title">Statistics</div>
           </div>
           <div class="card-body" style="padding:14px;">
             <div class="stats-row">
@@ -44,7 +44,7 @@
         </div>
         <div class="card">
           <div class="card-header">
-            <div class="card-title">🟢 Active Signal</div><span id="sim-active-label"
+            <div class="card-title">Active Signal</div><span id="sim-active-label"
               style="font-weight:700;color:var(--green);font-size:13px;">—</span>
           </div>
           <div class="card-body" style="padding:16px;">
@@ -60,21 +60,21 @@
             <div style="margin-bottom:8px;">
               <div
                 style="font-family:var(--font-display);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:6px;">
-                🚨 Emergency Corridor</div>
+                Emergency Corridor</div>
               <div class="emerg-grid">
-                <button class="btn-corridor" id="sim-corr-N" data-action="triggerSimCorridor('N')">↓ North</button>
-                <button class="btn-corridor" id="sim-corr-S" data-action="triggerSimCorridor('S')">↑ South</button>
-                <button class="btn-corridor" id="sim-corr-E" data-action="triggerSimCorridor('E')">← East</button>
-                <button class="btn-corridor" id="sim-corr-W" data-action="triggerSimCorridor('W')">→ West</button>
+                <button class="btn-corridor" id="sim-corr-N" data-action="triggerSimCorridor('N')">North</button>
+                <button class="btn-corridor" id="sim-corr-S" data-action="triggerSimCorridor('S')">South</button>
+                <button class="btn-corridor" id="sim-corr-E" data-action="triggerSimCorridor('E')">East</button>
+                <button class="btn-corridor" id="sim-corr-W" data-action="triggerSimCorridor('W')">West</button>
               </div>
-              <button class="btn btn-cancel-emerg" id="sim-cancel-emerg-btn" data-action="cancelSimEmergency()">✕ Cancel
+              <button class="btn btn-cancel-emerg" id="sim-cancel-emerg-btn" data-action="cancelSimEmergency()">Cancel
                 Emergency</button>
             </div>
           </div>
         </div>
         <div class="card">
           <div class="card-header">
-            <div class="card-title">⚖️ Lane Weights</div><span style="font-size:11px;color:var(--text-muted)">W = C×1 +
+            <div class="card-title">Lane Weights</div><span style="font-size:11px;color:var(--text-muted)">W = C×1 +
               T×1.5 + B×2.5</span>
           </div>
           <div class="card-body" style="padding:14px;">
@@ -84,12 +84,12 @@
                   <div class="lane-name">North Lane</div><span class="light-badge red" id="sim-badge-N">RED</span>
                 </div>
                 <div class="vehicle-counts">
-                  <div class="v-count">Cars 🚗 <strong id="sim-count-car-N">0</strong></div>
-                  <div class="v-count">Trucks 🚛 <strong id="sim-count-truck-N">0</strong></div>
-                  <div class="v-count">Buses 🚌 <strong id="sim-count-bus-N">0</strong></div>
+                  <div class="v-count">Cars <strong id="sim-count-car-N">0</strong></div>
+                  <div class="v-count">Trucks <strong id="sim-count-truck-N">0</strong></div>
+                  <div class="v-count">Buses <strong id="sim-count-bus-N">0</strong></div>
                 </div>
                 <div class="weight-bar-wrap">
-                  <div class="weight-label"><span>Weight</span><span id="sim-weight-label-N">0.0 → 6s</span></div>
+                  <div class="weight-label"><span>Weight</span><span id="sim-weight-label-N">0.0 · 6s</span></div>
                   <div class="weight-bar-bg">
                     <div class="weight-bar-fill red-fill" id="sim-bar-fill-N" style="width:0%"></div>
                   </div>
@@ -100,12 +100,12 @@
                   <div class="lane-name">South Lane</div><span class="light-badge red" id="sim-badge-S">RED</span>
                 </div>
                 <div class="vehicle-counts">
-                  <div class="v-count">Cars 🚗 <strong id="sim-count-car-S">0</strong></div>
-                  <div class="v-count">Trucks 🚛 <strong id="sim-count-truck-S">0</strong></div>
-                  <div class="v-count">Buses 🚌 <strong id="sim-count-bus-S">0</strong></div>
+                  <div class="v-count">Cars <strong id="sim-count-car-S">0</strong></div>
+                  <div class="v-count">Trucks <strong id="sim-count-truck-S">0</strong></div>
+                  <div class="v-count">Buses <strong id="sim-count-bus-S">0</strong></div>
                 </div>
                 <div class="weight-bar-wrap">
-                  <div class="weight-label"><span>Weight</span><span id="sim-weight-label-S">0.0 → 6s</span></div>
+                  <div class="weight-label"><span>Weight</span><span id="sim-weight-label-S">0.0 · 6s</span></div>
                   <div class="weight-bar-bg">
                     <div class="weight-bar-fill red-fill" id="sim-bar-fill-S" style="width:0%"></div>
                   </div>
@@ -116,12 +116,12 @@
                   <div class="lane-name">East Lane</div><span class="light-badge red" id="sim-badge-E">RED</span>
                 </div>
                 <div class="vehicle-counts">
-                  <div class="v-count">Cars 🚗 <strong id="sim-count-car-E">0</strong></div>
-                  <div class="v-count">Trucks 🚛 <strong id="sim-count-truck-E">0</strong></div>
-                  <div class="v-count">Buses 🚌 <strong id="sim-count-bus-E">0</strong></div>
+                  <div class="v-count">Cars <strong id="sim-count-car-E">0</strong></div>
+                  <div class="v-count">Trucks <strong id="sim-count-truck-E">0</strong></div>
+                  <div class="v-count">Buses <strong id="sim-count-bus-E">0</strong></div>
                 </div>
                 <div class="weight-bar-wrap">
-                  <div class="weight-label"><span>Weight</span><span id="sim-weight-label-E">0.0 → 6s</span></div>
+                  <div class="weight-label"><span>Weight</span><span id="sim-weight-label-E">0.0 · 6s</span></div>
                   <div class="weight-bar-bg">
                     <div class="weight-bar-fill red-fill" id="sim-bar-fill-E" style="width:0%"></div>
                   </div>
@@ -132,12 +132,12 @@
                   <div class="lane-name">West Lane</div><span class="light-badge red" id="sim-badge-W">RED</span>
                 </div>
                 <div class="vehicle-counts">
-                  <div class="v-count">Cars 🚗 <strong id="sim-count-car-W">0</strong></div>
-                  <div class="v-count">Trucks 🚛 <strong id="sim-count-truck-W">0</strong></div>
-                  <div class="v-count">Buses 🚌 <strong id="sim-count-bus-W">0</strong></div>
+                  <div class="v-count">Cars <strong id="sim-count-car-W">0</strong></div>
+                  <div class="v-count">Trucks <strong id="sim-count-truck-W">0</strong></div>
+                  <div class="v-count">Buses <strong id="sim-count-bus-W">0</strong></div>
                 </div>
                 <div class="weight-bar-wrap">
-                  <div class="weight-label"><span>Weight</span><span id="sim-weight-label-W">0.0 → 6s</span></div>
+                  <div class="weight-label"><span>Weight</span><span id="sim-weight-label-W">0.0 · 6s</span></div>
                   <div class="weight-bar-bg">
                     <div class="weight-bar-fill red-fill" id="sim-bar-fill-W" style="width:0%"></div>
                   </div>
@@ -149,7 +149,7 @@
         <!-- VEHICLE COLOR KEY -->
         <div class="card">
           <div class="card-header">
-            <div class="card-title">🎨 Vehicle Key</div>
+            <div class="card-title">Vehicle Key</div>
           </div>
           <div class="card-body" style="padding:14px;">
             <div class="color-key">

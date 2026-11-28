@@ -40,7 +40,7 @@ export function createDashboardController(handlers = {}) {
         const playPauseButton = document.getElementById('sim-play-pause');
         const liveBadge = document.getElementById('sim-live-badge');
         if (playPauseButton) {
-          playPauseButton.textContent = paused ? '▶ Resume' : '⏸ Pause';
+          playPauseButton.textContent = paused ? 'Resume' : 'Pause';
           playPauseButton.setAttribute('aria-label', paused ? 'Resume simulation' : 'Pause simulation');
           playPauseButton.setAttribute('aria-pressed', String(paused));
         }
@@ -77,7 +77,7 @@ export function createDashboardController(handlers = {}) {
           document.getElementById('sim-count-car-' + k).textContent = l.cars;
           document.getElementById('sim-count-truck-' + k).textContent = l.trucks;
           document.getElementById('sim-count-bus-' + k).textContent = l.buses;
-          document.getElementById('sim-weight-label-' + k).textContent = l.weight + ' → ' + l.green_time + 's';
+          document.getElementById('sim-weight-label-' + k).textContent = l.weight + ' · ' + l.green_time + 's green';
           const bar = document.getElementById('sim-bar-fill-' + k);
           bar.style.width = pct + '%'; bar.className = 'weight-bar-fill ' + (isA ? 'green-fill' : 'red-fill');
         });
@@ -107,7 +107,7 @@ export function createDashboardController(handlers = {}) {
             document.getElementById('yolo-count-truck-' + i).textContent = q.counts.truck || 0;
             document.getElementById('yolo-count-bus-' + i).textContent = q.counts.bus || 0;
             document.getElementById('yolo-count-motorcycle-' + i).textContent = q.counts.motorcycle || 0;
-            document.getElementById('yolo-weight-label-' + i).textContent = q.weight + ' → ' + q.green_time + 's';
+            document.getElementById('yolo-weight-label-' + i).textContent = q.weight + ' · ' + q.green_time + 's green';
             const bar = document.getElementById('yolo-bar-fill-' + i);
             bar.style.width = pct + '%'; bar.className = 'weight-bar-fill ' + (isA ? 'green-fill' : 'red-fill');
             document.getElementById('yolo-emerg-label-' + i).style.display = q.emergency ? 'block' : 'none';
@@ -374,7 +374,7 @@ export function createDashboardController(handlers = {}) {
         for (const k of ['N', 'S', 'E', 'W']) { cmpVehF[k] = []; cmpVehA[k] = []; }
         document.getElementById('winner-banner').classList.remove('visible');
         const btn = document.getElementById('compare-start-btn');
-        btn.disabled = true; btn.textContent = '⏳ Running...';
+        btn.disabled = true; btn.textContent = 'Running...';
         cmpInterval = setInterval(runCmpTick, 200);
       }
   
@@ -391,7 +391,7 @@ export function createDashboardController(handlers = {}) {
         document.getElementById('ct-lane-fixed').textContent = '—'; document.getElementById('ct-lane-ai').textContent = '—';
         document.getElementById('ct-val-fixed').textContent = '—'; document.getElementById('ct-val-ai').textContent = '—';
         document.getElementById('lane-breakdown-fixed').innerHTML = ''; document.getElementById('lane-breakdown-ai').innerHTML = '';
-        const btn = document.getElementById('compare-start-btn'); btn.disabled = false; btn.textContent = '▶ Start Comparison';
+        const btn = document.getElementById('compare-start-btn'); btn.disabled = false; btn.textContent = 'Start Comparison';
       }
   
       function runCmpTick() {
@@ -495,7 +495,7 @@ export function createDashboardController(handlers = {}) {
   
       function updateLaneBreakdown(elId, state, type) {
         const col = type === 'fixed' ? 'var(--red)' : 'var(--green)';
-        const label = type === 'fixed' ? '🔴 Fixed — Queue' : '🟢 AI — Queue';
+        const label = type === 'fixed' ? 'Fixed — Queue' : 'AI — Queue';
         const maxQ = Math.max(...['N', 'S', 'E', 'W'].map(l => { const d = state.lanes[l]; return d.cars + d.trucks + d.buses; }), 1);
         const lnames = { N: 'North', S: 'South', E: 'East', W: 'West' };
         let html = `<div style="font-size:11px;color:${col};font-weight:700;margin-bottom:6px;">${label}</div>`;
@@ -515,26 +515,26 @@ export function createDashboardController(handlers = {}) {
       function finishComparison() {
         cmpRunning = false;
         clearInterval(cmpInterval);
-        const btn = document.getElementById('compare-start-btn'); btn.disabled = false; btn.textContent = '▶ Run Again';
+        const btn = document.getElementById('compare-start-btn'); btn.disabled = false; btn.textContent = 'Run Again';
         const vF = fixedState ? fixedState.stats.vehicles_passed : 0, vA = aiState ? aiState.stats.vehicles_passed : 0;
         const diff = vF > 0 ? Math.round(((vA - vF) / vF) * 100) : 0;
         const banner = document.getElementById('winner-banner');
         if (vA > vF) {
-          document.getElementById('winner-title').textContent = '🏆 AI Dynamic Timing Wins!';
+          document.getElementById('winner-title').textContent = 'AI Dynamic Timing Wins';
           document.getElementById('winner-pct').textContent = '+' + diff + '%';
           document.getElementById('winner-desc').textContent = 'more vehicles cleared (' + vA + ' vs ' + vF + ') over fixed 30-second timing';
           banner.style.background = 'linear-gradient(135deg,rgba(0,220,130,0.2),rgba(0,220,130,0.05))';
           banner.style.borderColor = 'rgba(0,220,130,0.4)';
           document.getElementById('winner-pct').style.color = 'var(--green)';
         } else if (vF > vA) {
-          document.getElementById('winner-title').textContent = '⚠ Fixed Timing Won This Round';
+          document.getElementById('winner-title').textContent = 'Fixed Timing Won This Round';
           document.getElementById('winner-pct').textContent = '+' + Math.round(((vF - vA) / Math.max(vA, 1)) * 100) + '%';
           document.getElementById('winner-desc').textContent = 'more vehicles by fixed (' + vF + ' vs ' + vA + ') — try again with different traffic';
           banner.style.background = 'linear-gradient(135deg,rgba(255,184,48,0.2),rgba(255,184,48,0.05))';
           banner.style.borderColor = 'rgba(255,184,48,0.4)';
           document.getElementById('winner-pct').style.color = 'var(--amber)';
         } else {
-          document.getElementById('winner-title').textContent = "🤝 It's a Tie!";
+          document.getElementById('winner-title').textContent = "It's a Tie";
           document.getElementById('winner-pct').textContent = '0%';
           document.getElementById('winner-desc').textContent = 'identical performance this round';
         }
@@ -592,7 +592,7 @@ export function createDashboardController(handlers = {}) {
         if (!state) {
           ct.fillStyle = '#030508'; ct.fillRect(0, 0, cw, ch);
           ct.fillStyle = 'rgba(255,255,255,0.15)'; ct.font = '12px Inter,sans-serif'; ct.textAlign = 'center';
-          ct.fillText('Press ▶ Start Comparison', cw / 2, ch / 2); return;
+          ct.fillText('Press Start Comparison', cw / 2, ch / 2); return;
         }
         drawMiniRoad(ct, cw, ch, cx, cy, rw);
         const LMAP = {
@@ -863,7 +863,7 @@ export function createDashboardController(handlers = {}) {
         drawTrafficLight(CX + ROAD_W + 28, CY - ROAD_W - 22, ls.E, 'E');
         drawTrafficLight(CX - ROAD_W - 28, CY + ROAD_W + 22, ls.W, 'W');
         drawLaneLabels();
-        if (simState?.emergency) { ctx.fillStyle = 'rgba(255,59,92,0.04)'; ctx.fillRect(0, 0, CW, CH); ctx.font = 'bold 14px Inter,sans-serif'; ctx.fillStyle = 'rgba(255,59,92,0.6)'; ctx.textAlign = 'center'; ctx.fillText('🚨 EMERGENCY CORRIDOR ACTIVE', CX, CH - 20); }
+        if (simState?.emergency) { ctx.fillStyle = 'rgba(255,59,92,0.04)'; ctx.fillRect(0, 0, CW, CH); ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = 'rgba(255,59,92,0.6)'; ctx.textAlign = 'center'; ctx.fillText('EMERGENCY CORRIDOR ACTIVE', CX, CH - 20); }
       }
       mainFrameId = requestAnimationFrame(renderLoop);
   

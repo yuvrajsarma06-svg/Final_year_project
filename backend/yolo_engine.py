@@ -263,7 +263,7 @@ class YoloEngine:
                 print(f"[YOLO] Loading model: {path}")
                 self.model = YOLO(path)
                 self.model_ready = True
-                print("[YOLO] ✓ Model ready")
+                print("[YOLO] Model ready")
                 return
             except Exception as e:
                 print(f"[YOLO] Load failed ({path}): {e}")
@@ -272,7 +272,7 @@ class YoloEngine:
             print("[YOLO] Downloading yolov8n.pt ...")
             self.model = YOLO("yolov8n.pt")
             self.model_ready = True
-            print("[YOLO] ✓ Downloaded and ready")
+            print("[YOLO] Downloaded and ready")
         except Exception as e:
             print(f"[YOLO] Could not load model: {e}")
 

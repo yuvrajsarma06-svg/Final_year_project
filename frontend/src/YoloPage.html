@@ -2,13 +2,13 @@
   <!-- ============================================================ -->
   <section class="section" id="sec-yolo">
     <h1 class="section-title">YOLOv8 Live Traffic Analysis <span class="section-badge">Real-time</span></h1>
-    <div id="yolo-emergency-banner" class="emergency-banner"><span class="emerg-icon">🚨</span>EMERGENCY VEHICLE
+    <div id="yolo-emergency-banner" class="emergency-banner">EMERGENCY VEHICLE
       DETECTED — GREEN CORRIDOR ACTIVE</div>
     <div class="yolo-grid">
       <div>
         <div class="card">
           <div class="card-header">
-            <div class="card-title">📹 Live Video Feed</div>
+            <div class="card-title">Live Video Feed</div>
             <div style="display:flex;gap:8px;align-items:center;"><span
                 style="font-size:11px;color:var(--text-muted)">Lanes:</span>
               <div class="quad-selector">
@@ -22,9 +22,9 @@
             <div class="video-wrapper"><img id="yolo-feed" src="/video_feed" alt="YOLO Feed"
                 style="display:block;width:100%;border-radius:8px;" /></div>
             <div class="video-controls" style="margin-top:14px;">
-              <button class="btn btn-secondary" data-action="useSampleAll()" style="font-size:12px;">🎬 Sample All
+              <button class="btn btn-secondary" data-action="useSampleAll()" style="font-size:12px;">Sample All
                 Lanes</button>
-              <button class="btn btn-secondary" data-action="clearAllLanes()" style="font-size:12px;">❌ Clear All</button>
+              <button class="btn btn-secondary" data-action="clearAllLanes()" style="font-size:12px;">Clear All</button>
               <span style="font-size:12px;color:var(--text-muted);margin-left:auto;" id="yolo-frame-counter">Frame:
                 0</span>
             </div>
@@ -34,7 +34,7 @@
       <div style="display:flex;flex-direction:column;gap:16px;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">🟢 Active Signal</div><span id="yolo-active-label"
+            <div class="card-title">Active Signal</div><span id="yolo-active-label"
               style="font-weight:700;color:var(--green);font-size:13px;">—</span>
           </div>
           <div class="card-body" style="padding:16px;">
@@ -47,13 +47,13 @@
               <div class="timer-val" id="yolo-timer-val">—</div>
               <div class="timer-label">Seconds Remaining</div>
             </div>
-            <button class="btn btn-emergency" id="yolo-emerg-btn" data-action="triggerYoloEmergency()">🚨 TRIGGER EMERGENCY
+            <button class="btn btn-emergency" id="yolo-emerg-btn" data-action="triggerYoloEmergency()">TRIGGER EMERGENCY
               CORRIDOR</button>
           </div>
         </div>
         <div class="card">
           <div class="card-header">
-            <div class="card-title">📊 Lane Analysis</div>
+            <div class="card-title">Lane Analysis</div>
           </div>
           <div class="card-body" style="padding:12px;">
             <div class="lane-cards" id="yolo-lane-cards">
@@ -63,26 +63,26 @@
                   <div class="lane-name">Lane 1 (North)</div><span class="light-badge red" id="yolo-badge-0">RED</span>
                 </div>
                 <div class="vehicle-counts">
-                  <div class="v-count">Cars 🚗 <strong id="yolo-count-car-0">0</strong></div>
-                  <div class="v-count">Trucks 🚛 <strong id="yolo-count-truck-0">0</strong></div>
-                  <div class="v-count">Buses 🚌 <strong id="yolo-count-bus-0">0</strong></div>
-                  <div class="v-count">Motorcycles 🏍️ <strong id="yolo-count-motorcycle-0">0</strong></div>
+                  <div class="v-count">Cars <strong id="yolo-count-car-0">0</strong></div>
+                  <div class="v-count">Trucks <strong id="yolo-count-truck-0">0</strong></div>
+                  <div class="v-count">Buses <strong id="yolo-count-bus-0">0</strong></div>
+                  <div class="v-count">Motorcycles <strong id="yolo-count-motorcycle-0">0</strong></div>
                 </div>
                 <div class="weight-bar-wrap">
-                  <div class="weight-label"><span>Weight</span><span id="yolo-weight-label-0">0.0 → 6s</span></div>
+                  <div class="weight-label"><span>Weight</span><span id="yolo-weight-label-0">0.0 · 6s green</span></div>
                   <div class="weight-bar-bg">
                     <div class="weight-bar-fill red-fill" id="yolo-bar-fill-0" style="width:0%"></div>
                   </div>
                 </div>
                 <div style="margin-top:10px;display:flex;gap:6px;"><label class="btn btn-secondary btn-upload"
-                    style="font-size:11px;padding:4px 8px;flex:1;text-align:center;justify-content:center;">📁
+                    style="font-size:11px;padding:4px 8px;flex:1;text-align:center;justify-content:center;">
                     Upload<input type="file" accept="video/*" data-change="uploadLaneVideo(0,this)" /></label><button
                     class="btn btn-secondary" data-action="useLaneSample(0)"
-                    style="font-size:11px;padding:4px 8px;flex:1;justify-content:center;">🎬 Sample</button><button
+                    style="font-size:11px;padding:4px 8px;flex:1;justify-content:center;">Sample</button><button
                     class="btn btn-secondary" data-action="clearLaneVideo(0)"
-                    style="font-size:11px;padding:4px 8px;flex-shrink:0;">❌</button></div>
+                    style="font-size:11px;padding:4px 8px;flex-shrink:0;">Clear</button></div>
                 <div id="yolo-emerg-label-0"
-                  style="display:none;color:var(--red);font-size:11px;margin-top:6px;font-weight:700;">🚨 Emergency
+                  style="display:none;color:var(--red);font-size:11px;margin-top:6px;font-weight:700;">Emergency
                   Vehicle</div>
               </div>
               <!-- Lane 1 -->
@@ -91,26 +91,26 @@
                   <div class="lane-name">Lane 2 (East)</div><span class="light-badge red" id="yolo-badge-1">RED</span>
                 </div>
                 <div class="vehicle-counts">
-                  <div class="v-count">Cars 🚗 <strong id="yolo-count-car-1">0</strong></div>
-                  <div class="v-count">Trucks 🚛 <strong id="yolo-count-truck-1">0</strong></div>
-                  <div class="v-count">Buses 🚌 <strong id="yolo-count-bus-1">0</strong></div>
-                  <div class="v-count">Motorcycles 🏍️ <strong id="yolo-count-motorcycle-1">0</strong></div>
+                  <div class="v-count">Cars <strong id="yolo-count-car-1">0</strong></div>
+                  <div class="v-count">Trucks <strong id="yolo-count-truck-1">0</strong></div>
+                  <div class="v-count">Buses <strong id="yolo-count-bus-1">0</strong></div>
+                  <div class="v-count">Motorcycles <strong id="yolo-count-motorcycle-1">0</strong></div>
                 </div>
                 <div class="weight-bar-wrap">
-                  <div class="weight-label"><span>Weight</span><span id="yolo-weight-label-1">0.0 → 6s</span></div>
+                  <div class="weight-label"><span>Weight</span><span id="yolo-weight-label-1">0.0 · 6s green</span></div>
                   <div class="weight-bar-bg">
                     <div class="weight-bar-fill red-fill" id="yolo-bar-fill-1" style="width:0%"></div>
                   </div>
                 </div>
                 <div style="margin-top:10px;display:flex;gap:6px;"><label class="btn btn-secondary btn-upload"
-                    style="font-size:11px;padding:4px 8px;flex:1;text-align:center;justify-content:center;">📁
+                    style="font-size:11px;padding:4px 8px;flex:1;text-align:center;justify-content:center;">
                     Upload<input type="file" accept="video/*" data-change="uploadLaneVideo(1,this)" /></label><button
                     class="btn btn-secondary" data-action="useLaneSample(1)"
-                    style="font-size:11px;padding:4px 8px;flex:1;justify-content:center;">🎬 Sample</button><button
+                    style="font-size:11px;padding:4px 8px;flex:1;justify-content:center;">Sample</button><button
                     class="btn btn-secondary" data-action="clearLaneVideo(1)"
-                    style="font-size:11px;padding:4px 8px;flex-shrink:0;">❌</button></div>
+                    style="font-size:11px;padding:4px 8px;flex-shrink:0;">Clear</button></div>
                 <div id="yolo-emerg-label-1"
-                  style="display:none;color:var(--red);font-size:11px;margin-top:6px;font-weight:700;">🚨 Emergency
+                  style="display:none;color:var(--red);font-size:11px;margin-top:6px;font-weight:700;">Emergency
                   Vehicle</div>
               </div>
               <!-- Lane 2 -->
@@ -119,26 +119,26 @@
                   <div class="lane-name">Lane 3 (South)</div><span class="light-badge red" id="yolo-badge-2">RED</span>
                 </div>
                 <div class="vehicle-counts">
-                  <div class="v-count">Cars 🚗 <strong id="yolo-count-car-2">0</strong></div>
-                  <div class="v-count">Trucks 🚛 <strong id="yolo-count-truck-2">0</strong></div>
-                  <div class="v-count">Buses 🚌 <strong id="yolo-count-bus-2">0</strong></div>
-                  <div class="v-count">Motorcycles 🏍️ <strong id="yolo-count-motorcycle-2">0</strong></div>
+                  <div class="v-count">Cars <strong id="yolo-count-car-2">0</strong></div>
+                  <div class="v-count">Trucks <strong id="yolo-count-truck-2">0</strong></div>
+                  <div class="v-count">Buses <strong id="yolo-count-bus-2">0</strong></div>
+                  <div class="v-count">Motorcycles <strong id="yolo-count-motorcycle-2">0</strong></div>
                 </div>
                 <div class="weight-bar-wrap">
-                  <div class="weight-label"><span>Weight</span><span id="yolo-weight-label-2">0.0 → 6s</span></div>
+                  <div class="weight-label"><span>Weight</span><span id="yolo-weight-label-2">0.0 · 6s green</span></div>
                   <div class="weight-bar-bg">
                     <div class="weight-bar-fill red-fill" id="yolo-bar-fill-2" style="width:0%"></div>
                   </div>
                 </div>
                 <div style="margin-top:10px;display:flex;gap:6px;"><label class="btn btn-secondary btn-upload"
-                    style="font-size:11px;padding:4px 8px;flex:1;text-align:center;justify-content:center;">📁
+                    style="font-size:11px;padding:4px 8px;flex:1;text-align:center;justify-content:center;">
                     Upload<input type="file" accept="video/*" data-change="uploadLaneVideo(2,this)" /></label><button
                     class="btn btn-secondary" data-action="useLaneSample(2)"
-                    style="font-size:11px;padding:4px 8px;flex:1;justify-content:center;">🎬 Sample</button><button
+                    style="font-size:11px;padding:4px 8px;flex:1;justify-content:center;">Sample</button><button
                     class="btn btn-secondary" data-action="clearLaneVideo(2)"
-                    style="font-size:11px;padding:4px 8px;flex-shrink:0;">❌</button></div>
+                    style="font-size:11px;padding:4px 8px;flex-shrink:0;">Clear</button></div>
                 <div id="yolo-emerg-label-2"
-                  style="display:none;color:var(--red);font-size:11px;margin-top:6px;font-weight:700;">🚨 Emergency
+                  style="display:none;color:var(--red);font-size:11px;margin-top:6px;font-weight:700;">Emergency
                   Vehicle</div>
               </div>
               <!-- Lane 3 -->
@@ -147,26 +147,26 @@
                   <div class="lane-name">Lane 4 (West)</div><span class="light-badge red" id="yolo-badge-3">RED</span>
                 </div>
                 <div class="vehicle-counts">
-                  <div class="v-count">Cars 🚗 <strong id="yolo-count-car-3">0</strong></div>
-                  <div class="v-count">Trucks 🚛 <strong id="yolo-count-truck-3">0</strong></div>
-                  <div class="v-count">Buses 🚌 <strong id="yolo-count-bus-3">0</strong></div>
-                  <div class="v-count">Motorcycles 🏍️ <strong id="yolo-count-motorcycle-3">0</strong></div>
+                  <div class="v-count">Cars <strong id="yolo-count-car-3">0</strong></div>
+                  <div class="v-count">Trucks <strong id="yolo-count-truck-3">0</strong></div>
+                  <div class="v-count">Buses <strong id="yolo-count-bus-3">0</strong></div>
+                  <div class="v-count">Motorcycles <strong id="yolo-count-motorcycle-3">0</strong></div>
                 </div>
                 <div class="weight-bar-wrap">
-                  <div class="weight-label"><span>Weight</span><span id="yolo-weight-label-3">0.0 → 6s</span></div>
+                  <div class="weight-label"><span>Weight</span><span id="yolo-weight-label-3">0.0 · 6s green</span></div>
                   <div class="weight-bar-bg">
                     <div class="weight-bar-fill red-fill" id="yolo-bar-fill-3" style="width:0%"></div>
                   </div>
                 </div>
                 <div style="margin-top:10px;display:flex;gap:6px;"><label class="btn btn-secondary btn-upload"
-                    style="font-size:11px;padding:4px 8px;flex:1;text-align:center;justify-content:center;">📁
+                    style="font-size:11px;padding:4px 8px;flex:1;text-align:center;justify-content:center;">
                     Upload<input type="file" accept="video/*" data-change="uploadLaneVideo(3,this)" /></label><button
                     class="btn btn-secondary" data-action="useLaneSample(3)"
-                    style="font-size:11px;padding:4px 8px;flex:1;justify-content:center;">🎬 Sample</button><button
+                    style="font-size:11px;padding:4px 8px;flex:1;justify-content:center;">Sample</button><button
                     class="btn btn-secondary" data-action="clearLaneVideo(3)"
-                    style="font-size:11px;padding:4px 8px;flex-shrink:0;">❌</button></div>
+                    style="font-size:11px;padding:4px 8px;flex-shrink:0;">Clear</button></div>
                 <div id="yolo-emerg-label-3"
-                  style="display:none;color:var(--red);font-size:11px;margin-top:6px;font-weight:700;">🚨 Emergency
+                  style="display:none;color:var(--red);font-size:11px;margin-top:6px;font-weight:700;">Emergency
                   Vehicle</div>
               </div>
             </div>
