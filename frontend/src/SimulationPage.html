@@ -10,9 +10,14 @@
           <div class="card-header sim-map-header">
             <div class="card-title">Intersection Map</div>
             <div class="sim-map-controls">
+              <label for="sim-scenario" class="sim-scenario-label">Scenario</label>
+              <select id="sim-scenario" class="sim-scenario-select" aria-label="Traffic scenario">
+                <option value="balanced">Balanced traffic</option>
+                <option value="rush_hour">Rush hour</option>
+              </select>
               <span style="font-size:12px;color:var(--text-muted);" id="sim-fps">90 FPS updates</span>
               <button class="btn btn-primary sim-play-pause" id="sim-play-pause" type="button"
-                data-action="toggleSimulation()" aria-label="Pause simulation" aria-pressed="false">Pause</button>
+                data-action="toggleSimulation()" aria-label="Start simulation" aria-pressed="true">Start</button>
               <button class="btn btn-secondary sim-reset" id="sim-reset" type="button"
                 data-action="resetSimulation()" aria-label="Reset simulation"
                 title="Reset the simulation and its statistics">Reset</button>

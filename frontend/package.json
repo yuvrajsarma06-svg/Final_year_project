@@ -4,10 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "dev:stack": "concurrently -k \"cd ../backend && python app.py\" \"vite --host 127.0.0.1\"",
+    "dev": "vite --host 127.0.0.1",
+    "dev:stack": "concurrently -k \"cd ../backend && python smartflow_server.py\" \"vite --host 127.0.0.1\"",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test src/*.test.js"
   },
   "dependencies": {
     "html-react-parser": "^6.1.10",

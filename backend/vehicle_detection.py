@@ -1,5 +1,5 @@
 """
-yolo_engine.py — Per-Lane YOLO Video Processing Engine
+vehicle_detection.py — Per-Lane YOLO Video Processing Engine
 
 Each lane has its OWN independent video file.
 YOLO runs on each lane's current frame separately.
@@ -13,7 +13,7 @@ import threading
 import time
 import os
 from pathlib import Path
-from analytics import LaneVehicleTracker
+from video_capture import LaneCapture
 
 try:
     from ultralytics import YOLO
@@ -42,6 +42,8 @@ LANE_DEFAULT_NAMES = ["North", "East", "South", "West"]
 # Target frame size per lane tile in the output grid
 TILE_W = 450
 TILE_H = 300
+MAX_ADAPTIVE_GREEN_SECONDS = 18
+EMERGENCY_PRIORITY_SECONDS = 20
 
 
 def compute_weight(counts):
@@ -55,7 +57,7 @@ def compute_weight(counts):
 
 
 def compute_green_time(weight):
-    return max(6, min(60, int(weight * 1.2)))
+    return max(6, min(MAX_ADAPTIVE_GREEN_SECONDS, int(weight * 1.2)))
 
 
 def compute_bbox_occupancy(boxes, width, height):
@@ -83,131 +85,6 @@ def detect_emergency_color(frame):
     return cv2.countNonZero(combined) > 800
 
 
-class LaneCapture:
-    """Holds state for a single lane's video feed."""
-    __slots__ = ["cap", "path", "name", "loaded", "frame", "counts",
-                 "weight", "green_time", "light", "emergency", "lock",
-                 "fps", "video_duration", "video_segment", "timeline_offset",
-                 "frame_timestamp", "capture_frame_count", "last_raw_frame",
-                 "new_frame", "next_frame_at", "occupancy_pct", "tracker",
-                 "last_tracked_segment"]
-
-    def __init__(self, name):
-        self.cap        = None
-        self.path       = None
-        self.name       = name
-        self.loaded     = False
-        self.frame      = None          # latest annotated BGR frame
-        self.counts     = {"car": 0, "motorcycle": 0, "truck": 0, "bus": 0}
-        self.weight     = 0.0
-        self.green_time = 6
-        self.light      = "red"
-        self.emergency  = False
-        self.lock       = threading.Lock()
-        self.fps = 30.0
-        self.video_duration = 0.0
-        self.video_segment = 0
-        self.timeline_offset = 0.0
-        self.frame_timestamp = None
-        self.capture_frame_count = 0
-        self.last_raw_frame = None
-        self.new_frame = False
-        self.next_frame_at = 0.0
-        self.occupancy_pct = None
-        self.tracker = LaneVehicleTracker(name)
-        self.last_tracked_segment = None
-
-    def set_video(self, path):
-        with self.lock:
-            if self.cap:
-                self.cap.release()
-            self.cap    = cv2.VideoCapture(path)
-            self.path   = path
-            self.loaded = self.cap.isOpened()
-            reported_fps = self.cap.get(cv2.CAP_PROP_FPS) if self.loaded else 0
-            self.fps = reported_fps if reported_fps > 0 else 30.0
-            frame_count = self.cap.get(cv2.CAP_PROP_FRAME_COUNT) if self.loaded else 0
-            self.video_duration = frame_count / self.fps if frame_count > 0 else 0.0
-            self.video_segment += 1
-            self.timeline_offset = 0.0
-            self.frame_timestamp = None
-            self.capture_frame_count = 0
-            self.last_raw_frame = None
-            self.new_frame = False
-            self.next_frame_at = 0.0
-            self.occupancy_pct = None
-            self.last_tracked_segment = None
-            self.tracker.reset()
-
-    def read_frame(self):
-        """Read next frame, loop video at end. Returns BGR frame or None."""
-        with self.lock:
-            if not self.cap or not self.cap.isOpened():
-                self.new_frame = False
-                return None
-            now = time.monotonic()
-            if self.last_raw_frame is not None and now < self.next_frame_at:
-                self.new_frame = False
-                return self.last_raw_frame
-
-            ret, frame = self.cap.read()
-            if not ret:
-                if self.video_duration <= 0 and self.frame_timestamp is not None:
-                    self.video_duration = self.frame_timestamp + 1.0 / self.fps
-                self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                self.video_segment += 1
-                self.timeline_offset += self.video_duration
-                ret, frame = self.cap.read()
-            if not ret:
-                self.new_frame = False
-                return None
-
-            self.capture_frame_count += 1
-            frame_index = max(
-                0, int(self.cap.get(cv2.CAP_PROP_POS_FRAMES)) - 1
-            )
-            self.frame_timestamp = (
-                self.timeline_offset + frame_index / self.fps
-            )
-            self.last_raw_frame = frame
-            self.new_frame = True
-            self.next_frame_at = now + 1.0 / self.fps
-            return frame
-
-    def frame_delay(self):
-        if not self.loaded or self.last_raw_frame is None:
-            return None
-        return max(0.0, self.next_frame_at - time.monotonic())
-
-    def release(self):
-        with self.lock:
-            if self.cap:
-                self.cap.release()
-                self.cap = None
-
-    def clear_video(self):
-        with self.lock:
-            if self.cap:
-                self.cap.release()
-                self.cap = None
-            self.path = None
-            self.loaded = False
-            self.frame = None
-            self.counts = {"car": 0, "motorcycle": 0, "truck": 0, "bus": 0}
-            self.weight = 0.0
-            self.green_time = 6
-            self.light = "red"
-            self.emergency = False
-            self.frame_timestamp = None
-            self.capture_frame_count = 0
-            self.last_raw_frame = None
-            self.new_frame = False
-            self.next_frame_at = 0.0
-            self.occupancy_pct = None
-            self.last_tracked_segment = None
-            self.tracker.reset()
-
-
 class YoloEngine:
     def __init__(self, socketio, model_path=None, n_lanes=4, on_state=None):
         self.socketio   = socketio
@@ -227,6 +104,7 @@ class YoloEngine:
         self._cycle_remaining = 10.0
         self._cycle_clock = None
         self.emergency     = False
+        self.manual_emergency = False
         self.frame_count   = 0
 
         # YOLO Frame skip cache
@@ -251,8 +129,6 @@ class YoloEngine:
 
         for p in [
             Path(__file__).resolve().parent / "yolov8n.pt",
-            Path(r"C:\Users\tanma\smart-traffic-management\yolov8n.pt"),
-            Path(r"C:\Users\tanma\Desktop\FINALPROJECT (1)\yolov8n.pt"),
             Path.home() / ".config" / "Ultralytics" / "yolov8n.pt",
         ]:
             if p.exists():
@@ -324,7 +200,7 @@ class YoloEngine:
 
                 if raw is None:
                     # Lane has no video yet — draw placeholder tile
-                    tile = self._placeholder_tile(i)
+                    tile = self._make_placeholder_tile(i)
                     lane.counts = {"car": 0, "motorcycle": 0, "truck": 0, "bus": 0}
                     lane.weight = 0.0
                     lane.green_time = 6
@@ -346,7 +222,7 @@ class YoloEngine:
                         )
                     )
                     if should_detect:
-                        counts, boxes, emerg = self._detect(raw)
+                        counts, boxes, emerg = self._run_detection(raw)
                         boxes = lane.tracker.update(
                             boxes,
                             lane.frame_timestamp,
@@ -376,7 +252,7 @@ class YoloEngine:
                         lane.emergency = emerg
 
                     # Annotate tile
-                    tile = self._annotate_tile(raw, i, counts, boxes, emerg)
+                    tile = self._draw_detection_tile(raw, i, counts, boxes, emerg)
                     lane.frame = tile
 
                 lane_frames.append(tile)
@@ -387,17 +263,24 @@ class YoloEngine:
                 if self.lanes[i].loaded and
                 self.lanes[i].frame_timestamp is not None
             ]
-            self._update_cycle(source_times)
+            if self.emergency and self.active_lane < self.n_lanes:
+                active_timestamp = self.lanes[self.active_lane].frame_timestamp
+                if active_timestamp is not None:
+                    source_times = [active_timestamp]
+            self._advance_signal_cycle(source_times)
+            self._sync_emergency_playback()
 
             # Apply light states on tiles (overlay border glow)
             annotated_tiles = []
             for i, tile in enumerate(lane_frames):
                 light = "green" if i == self.active_lane else "red"
                 self.lanes[i].light = light
-                annotated_tiles.append(self._apply_light_border(tile, i, light))
+                annotated_tiles.append(
+                    self._draw_signal_status(tile, i, light, self.emergency)
+                )
 
             # Stitch grid
-            grid = self._stitch_grid(annotated_tiles)
+            grid = self._compose_video_grid(annotated_tiles)
 
             # JPEG encode
             _, jpeg = cv2.imencode(".jpg", grid, [cv2.IMWRITE_JPEG_QUALITY, 82])
@@ -406,7 +289,7 @@ class YoloEngine:
 
             # Push stats every 5 frames
             if self.frame_count % 5 == 0:
-                state = self._build_state()
+                state = self._make_state()
                 self.socketio.emit("yolo_state", state)
                 if self.on_state:
                     self.on_state(state)
@@ -425,94 +308,109 @@ class YoloEngine:
     # ------------------------------------------------------------------ #
     #  YOLO Detection                                                       #
     # ------------------------------------------------------------------ #
-    def _detect(self, frame):
-        counts  = {"car": 0, "motorcycle": 0, "truck": 0, "bus": 0}
-        boxes   = []
-        emerg   = detect_emergency_color(frame)
+    def _run_detection(self, frame):
+        vehicle_counts = {"car": 0, "motorcycle": 0, "truck": 0, "bus": 0}
+        detections = []
+        emergency_detected = detect_emergency_color(frame)
 
         if not self.model_ready or self.model is None:
-            return counts, boxes, emerg
+            return vehicle_counts, detections, emergency_detected
 
         results = self.model(frame, verbose=False, conf=0.35, iou=0.45, device="cpu")[0]
-        for box in results.boxes:
-            cls_id = int(box.cls[0])
-            if cls_id not in VEHICLE_CLASSES:
+        for detection in results.boxes:
+            class_id = int(detection.cls[0])
+            if class_id not in VEHICLE_CLASSES:
                 continue
-            label, _ = VEHICLE_CLASSES[cls_id]
-            x1, y1, x2, y2 = map(int, box.xyxy[0])
-            conf = float(box.conf[0])
-            counts[label] += 1
-            boxes.append({"box": (x1, y1, x2, y2), "label": label, "conf": conf})
+            label, _ = VEHICLE_CLASSES[class_id]
+            x1, y1, x2, y2 = map(int, detection.xyxy[0])
+            confidence = float(detection.conf[0])
+            vehicle_counts[label] += 1
+            detections.append({
+                "box": (x1, y1, x2, y2),
+                "label": label,
+                "conf": confidence,
+            })
 
-        return counts, boxes, emerg
+        return vehicle_counts, detections, emergency_detected
 
     # ------------------------------------------------------------------ #
     #  Frame Annotation                                                     #
     # ------------------------------------------------------------------ #
-    def _annotate_tile(self, frame, lane_idx, counts, boxes, emerg):
-        tile  = frame.copy()
-        color = LANE_COLORS[lane_idx % len(LANE_COLORS)]
-        name  = self.lanes[lane_idx].name
+    def _draw_detection_tile(self, frame, lane_idx, vehicle_counts, detections, emergency_detected):
+        tile = frame.copy()
+        lane_color = LANE_COLORS[lane_idx % len(LANE_COLORS)]
+        lane_name = self.lanes[lane_idx].name
 
         # Draw bounding boxes
-        for b in boxes:
-            x1, y1, x2, y2 = b["box"]
-            cv2.rectangle(tile, (x1, y1), (x2, y2), color, 2)
-            lbl = f"{b['label']} {b['conf']:.2f}"
-            cv2.putText(tile, lbl, (x1, max(y1 - 5, 12)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, color, 1)
+        for detection in detections:
+            x1, y1, x2, y2 = detection["box"]
+            cv2.rectangle(tile, (x1, y1), (x2, y2), lane_color, 2)
+            label_text = f"{detection['label']} {detection['conf']:.2f}"
+            cv2.putText(tile, label_text, (x1, max(y1 - 5, 12)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, lane_color, 1)
 
         # Top banner
         cv2.rectangle(tile, (0, 0), (TILE_W, 44), (8, 10, 20), -1)
-        cv2.rectangle(tile, (0, 0), (TILE_W, 44), color, 1)
+        cv2.rectangle(tile, (0, 0), (TILE_W, 44), lane_color, 1)
 
         # Lane name
-        cv2.putText(tile, name, (8, 18),
+        cv2.putText(tile, lane_name, (8, 18),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.58, (240, 244, 255), 1)
 
         # Vehicle counts in banner
-        total = sum(counts.values())
-        info  = f"C:{counts['car']}  T:{counts['truck']}  B:{counts['bus']}  M:{counts['motorcycle']}  [{total}]"
+        total = sum(vehicle_counts.values())
+        info = (
+            f"C:{vehicle_counts['car']}  T:{vehicle_counts['truck']}  "
+            f"B:{vehicle_counts['bus']}  M:{vehicle_counts['motorcycle']}  [{total}]"
+        )
         cv2.putText(tile, info, (8, 38),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, (160, 170, 200), 1)
 
         # Emergency banner
-        if emerg:
+        if emergency_detected:
             cv2.rectangle(tile, (0, TILE_H - 34), (TILE_W, TILE_H), (0, 0, 160), -1)
             cv2.putText(tile, "! EMERGENCY VEHICLE !", (10, TILE_H - 12),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.58, (255, 255, 255), 2)
 
         return tile
 
-    def _apply_light_border(self, tile, lane_idx, light):
-        """Draw a thick colored border indicating GREEN/RED state."""
-        out   = tile.copy()
-        bw    = 5
-        color = (0, 220, 82) if light == "green" else (50, 59, 255)
-        cv2.rectangle(out, (0, 0), (TILE_W - 1, TILE_H - 1), color, bw)
+    def _draw_signal_status(self, tile, lane_idx, light, emergency_active=False):
+        """Use neutral tile outlines normally and signal colors during an override."""
+        output = tile.copy()
+        border_width = 5
+        signal_color = (
+            (0, 220, 82) if light == "green" else (50, 59, 255)
+        ) if emergency_active else (145, 155, 170)
+        cv2.rectangle(
+            output,
+            (0, 0),
+            (TILE_W - 1, TILE_H - 1),
+            signal_color,
+            border_width,
+        )
 
         # Light circle indicator top-right
         cx, cy = TILE_W - 22, 22
-        cv2.circle(out, (cx, cy), 12, color, -1)
-        cv2.circle(out, (cx, cy), 12, (240, 244, 255), 1)
+        cv2.circle(output, (cx, cy), 12, signal_color, -1)
+        cv2.circle(output, (cx, cy), 12, (240, 244, 255), 1)
 
         # Green time label bottom-right
-        lane    = self.lanes[lane_idx]
-        label   = f"W:{lane.weight}  {lane.green_time}s"
-        cv2.putText(out, label, (TILE_W - 105, TILE_H - 10),
+        lane = self.lanes[lane_idx]
+        label = f"W:{lane.weight}  {lane.green_time}s"
+        cv2.putText(output, label, (TILE_W - 105, TILE_H - 10),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, (200, 210, 230), 1)
 
-        return out
+        return output
 
-    def _placeholder_tile(self, lane_idx):
+    def _make_placeholder_tile(self, lane_idx):
         """Black tile with upload prompt when no video is loaded."""
         tile  = np.zeros((TILE_H, TILE_W, 3), dtype=np.uint8)
         tile[:] = (12, 14, 24)
-        color = LANE_COLORS[lane_idx % len(LANE_COLORS)]
-        name  = self.lanes[lane_idx].name
-        cv2.rectangle(tile, (0, 0), (TILE_W - 1, TILE_H - 1), color, 2)
-        cv2.putText(tile, name, (8, 22),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.65, color, 1)
+        lane_color = LANE_COLORS[lane_idx % len(LANE_COLORS)]
+        lane_name = self.lanes[lane_idx].name
+        cv2.rectangle(tile, (0, 0), (TILE_W - 1, TILE_H - 1), lane_color, 2)
+        cv2.putText(tile, lane_name, (8, 22),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.65, lane_color, 1)
         cv2.putText(tile, "No video loaded", (TILE_W // 2 - 70, TILE_H // 2),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.58, (100, 110, 140), 1)
         cv2.putText(tile, "Upload a video for this lane",
@@ -523,7 +421,7 @@ class YoloEngine:
     # ------------------------------------------------------------------ #
     #  Grid Stitching                                                       #
     # ------------------------------------------------------------------ #
-    def _stitch_grid(self, tiles):
+    def _compose_video_grid(self, tiles):
         """Stitch N tiles into a 2-column grid."""
         n = len(tiles)
         if n == 0:
@@ -548,7 +446,7 @@ class YoloEngine:
     # ------------------------------------------------------------------ #
     #  Cycle Logic                                                         #
     # ------------------------------------------------------------------ #
-    def _update_cycle(self, source_times):
+    def _advance_signal_cycle(self, source_times):
         if not source_times:
             self._cycle_clock = None
             return
@@ -562,32 +460,55 @@ class YoloEngine:
         self._cycle_remaining -= elapsed
 
         if self._cycle_remaining <= 0:
-            # Check for emergency on any lane
-            emerg_lanes = [i for i in range(self.n_lanes) if self.lanes[i].emergency]
-            if emerg_lanes:
-                self.active_lane  = emerg_lanes[0]
-                self.emergency    = True
-                self._cycle_remaining = 15.0
-            else:
-                self.emergency = False
-                weights = [self.lanes[i].weight for i in range(self.n_lanes)]
-                self.active_lane  = int(np.argmax(weights)) if any(w > 0 for w in weights) else 0
-                best_w            = weights[self.active_lane] if weights else 5.0
-                self._cycle_remaining = float(compute_green_time(best_w))
+            self.manual_emergency = False
+            self.emergency = False
+            weights = [self.lanes[i].weight for i in range(self.n_lanes)]
+            self.active_lane = self._select_next_active_lane(weights)
+            best_w = weights[self.active_lane] if weights else 5.0
+            self._cycle_remaining = float(compute_green_time(best_w))
         self._cycle_timer = max(0, int(np.ceil(self._cycle_remaining)))
 
-    def force_emergency(self):
-        self.emergency    = True
-        self._cycle_remaining = 15.0
-        self._cycle_timer = 15
-        weights = [self.lanes[i].weight for i in range(self.n_lanes)]
-        if any(w > 0 for w in weights):
-            self.active_lane = int(np.argmax(weights))
+    def _select_next_active_lane(self, weights):
+        """Choose the strongest alternative lane, rotating through equal weights."""
+        candidate_order = [
+            (self.active_lane + offset) % self.n_lanes
+            for offset in range(1, self.n_lanes + 1)
+        ]
+        return max(candidate_order, key=lambda lane_idx: weights[lane_idx])
+
+    def _sync_emergency_playback(self):
+        """Freeze non-priority clips during a corridor and resume them afterward."""
+        for lane_idx, lane in enumerate(self.lanes):
+            lane.set_playback_paused(
+                self.emergency and lane_idx != self.active_lane
+            )
+
+    def toggle_manual_emergency(self):
+        """Start a 20-second manual corridor or cancel the active manual override."""
+        if self.manual_emergency:
+            self.manual_emergency = False
+            self.emergency = False
+            weights = [self.lanes[i].weight for i in range(self.n_lanes)]
+            self.active_lane = self._select_next_active_lane(weights)
+            self._cycle_remaining = float(compute_green_time(weights[self.active_lane]))
+        else:
+            self.manual_emergency = True
+            self.emergency = True
+            self._cycle_remaining = float(EMERGENCY_PRIORITY_SECONDS)
+            weights = [self.lanes[i].weight for i in range(self.n_lanes)]
+            if any(weights):
+                self.active_lane = int(np.argmax(weights))
+
+        active_timestamp = self.lanes[self.active_lane].frame_timestamp
+        if active_timestamp is not None:
+            self._cycle_clock = active_timestamp
+        self._sync_emergency_playback()
+        return self._make_state()
 
     # ------------------------------------------------------------------ #
     #  State Payload                                                        #
     # ------------------------------------------------------------------ #
-    def _build_state(self):
+    def _make_state(self):
         quads = []
         for i in range(self.n_lanes):
             l = self.lanes[i]
@@ -610,6 +531,7 @@ class YoloEngine:
             "active_quad": self.active_lane,
             "timer":       self._cycle_timer,
             "emergency":   self.emergency,
+            "manual_emergency": self.manual_emergency,
             "n_lanes":     self.n_lanes,
             "model_ready": self.model_ready,
         }

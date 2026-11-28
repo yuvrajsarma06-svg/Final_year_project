@@ -111,9 +111,10 @@ function ComparisonChart({ comparison }) {
 
   return (
     <div className="analytics-comparison-chart">
-      <div className="analytics-comparison-legend">
-        <span><i className="analytics-legend-fixed" /> Fixed-time</span>
-        <span><i className="analytics-legend-adaptive" /> Adaptive</span>
+      <div className="analytics-comparison-headings" aria-hidden="true">
+        <span />
+        <span className="fixed-heading"><i />Fixed-time</span>
+        <span className="adaptive-heading"><i />SmartFlow AI</span>
       </div>
       {metrics.map((metric) => {
         const fixed = valid ? comparison.fixed[metric.key] : null;
@@ -122,17 +123,17 @@ function ComparisonChart({ comparison }) {
         return (
           <div className="analytics-comparison-row" key={metric.key}>
             <div className="analytics-comparison-label">{metric.label}</div>
-            <div className="analytics-comparison-bars">
+            <div className="analytics-comparison-value fixed-value">
+              <span>{metric.format(fixed)}</span>
               <div className="analytics-bar-track">
                 <span className="analytics-bar-fixed" style={{ width: `${(fixed || 0) / max * 100}%` }} />
               </div>
+            </div>
+            <div className="analytics-comparison-value adaptive-value">
+              <span>{metric.format(adaptive)}</span>
               <div className="analytics-bar-track">
                 <span className="analytics-bar-adaptive" style={{ width: `${(adaptive || 0) / max * 100}%` }} />
               </div>
-            </div>
-            <div className="analytics-comparison-values">
-              <span>{metric.format(fixed)}</span>
-              <span>{metric.format(adaptive)}</span>
             </div>
           </div>
         );
@@ -304,7 +305,7 @@ export default function AnalyticsPage({
           </p>
         </section>
 
-        <section className="analytics-panel analytics-panel-wide">
+        <section className="analytics-panel analytics-panel-wide analytics-benchmark-panel">
           <div className="analytics-panel-heading analytics-benchmark-heading">
             <div>
               <h2>Fixed vs Adaptive Benchmark</h2>

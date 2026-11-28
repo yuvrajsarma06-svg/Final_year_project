@@ -5,9 +5,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from analytics import LaneVehicleTracker, TrafficAnalytics
-from sim_engine import (
+from traffic_simulation import (
     ComparisonRunner,
     ADAPTIVE_PRIORITY_START_SECONDS,
+    MAX_ADAPTIVE_GREEN_SECONDS,
     LANES,
     PairedComparisonMetrics,
     SimEngine,
@@ -287,6 +288,14 @@ class SimulationStatisticsTests(unittest.TestCase):
 
 
 class PairedSimulationTests(unittest.TestCase):
+    def test_adaptive_green_duration_is_capped_at_eighteen_seconds(self):
+        engine = SimEngine(mode="dynamic", initial_seed=41)
+        engine.lanes["N"] = {"cars": 100, "trucks": 0, "buses": 0}
+        engine._refresh_lane_weights()
+
+        self.assertEqual(engine._green_duration_for("N"), 18)
+        self.assertEqual(MAX_ADAPTIVE_GREEN_SECONDS, 18)
+
     def test_adaptive_policy_improves_seeded_waits_without_lower_throughput(self):
         fixed_waits = []
         adaptive_waits = []
@@ -433,7 +442,9 @@ class PairedSimulationTests(unittest.TestCase):
                 engine.lanes[lane][vehicle_type] = 0
                 engine._vehicle_queues[lane][vehicle_type].clear()
         engine._add_vehicle("N", "cars")
+        engine.lanes["N"]["cars"] = 1
         engine.elapsed_seconds = 7
+        engine._refresh_queued_arrival_time_total()
 
         measured = engine._wait_measurement()
 
@@ -466,6 +477,7 @@ class PairedSimulationTests(unittest.TestCase):
             "id": "S-1",
             "arrived_at": 0,
         })
+        engine._refresh_queued_arrival_time_total()
         engine.elapsed_seconds = ADAPTIVE_PRIORITY_START_SECONDS - 1
         engine.active_lane = "N"
         engine.timer = 12
@@ -475,6 +487,37 @@ class PairedSimulationTests(unittest.TestCase):
         self.assertEqual(state["active_lane"], "S")
         self.assertEqual(state["lanes"]["S"]["cars"], 0)
         self.assertEqual(state["stats"]["vehicles_passed"], 1)
+
+    def test_adaptive_selection_combines_queue_size_and_wait_age(self):
+        engine = SimEngine(mode="dynamic", initial_seed=41)
+        for lane in LANES:
+            for vehicle_type in ("cars", "trucks", "buses"):
+                engine.lanes[lane][vehicle_type] = 0
+                engine._vehicle_queues[lane][vehicle_type].clear()
+
+        # Ten waiting cars score 10.0; six cars waiting 20 seconds score 11.0.
+        engine.lanes["S"]["cars"] = 10
+        engine._vehicle_queues["S"]["cars"] = [
+            {"id": "S-{}".format(index), "arrived_at": 20}
+            for index in range(10)
+        ]
+        engine.lanes["E"]["cars"] = 6
+        engine._vehicle_queues["E"]["cars"] = [
+            {"id": "E-{}".format(index), "arrived_at": 0}
+            for index in range(6)
+        ]
+        engine._refresh_queued_arrival_time_total()
+        engine.elapsed_seconds = 20
+        engine.active_lane = "N"
+        engine._refresh_lane_weights()
+
+        self.assertEqual(engine._select_next_lane(), "E")
+
+    def test_fixed_mode_selection_remains_round_robin(self):
+        engine = SimEngine(mode="fixed", initial_seed=41)
+        engine.active_lane = "N"
+
+        self.assertEqual(engine._select_next_lane(), "S")
 
     def test_comparison_runner_emits_paired_analytics(self):
         recorder = EventRecorder()

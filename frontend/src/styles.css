@@ -11,8 +11,8 @@
       --blue: #0066b1;
       --cyan: #1c69d4;
       --text-primary: #ffffff;
-      --text-muted: #7e7e7e;
-      --text-dim: #7e7e7e;
+      --text-muted: #b8bec7;
+      --text-dim: #a6adb7;
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --mono: 'JetBrains Mono', monospace;
@@ -34,7 +34,11 @@
     }
 
     body {
-      background: var(--bg-base);
+      background:
+        radial-gradient(ellipse at 8% 0%, rgba(0, 102, 177, 0.12), transparent 36%),
+        radial-gradient(ellipse at 92% 18%, rgba(226, 39, 24, 0.075), transparent 32%),
+        linear-gradient(180deg, #07090c 0%, #000 42%, #050707 100%);
+      background-attachment: fixed;
       color: var(--text-primary);
       font-family: var(--font);
       font-size: 16px;
@@ -49,7 +53,7 @@
       z-index: 100;
       background: rgba(12, 14, 18, 0.95);
       border-bottom: 1px solid var(--border);
-      padding: 0 28px;
+      padding: 0 20px;
       display: flex;
       align-items: center;
       gap: 20px;
@@ -110,17 +114,50 @@
     }
 
     .tabs {
-      margin-left: auto;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      z-index: 2;
+      transform: translate(-50%, -50%);
       display: flex;
+      align-items: center;
       gap: 4px;
+      max-width: calc(100% - 340px);
+      padding: 8px 10px 9px;
+      border: 0;
+      border-radius: 0 0 22px 22px;
+      background: #08090a;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.24);
+    }
+
+    .tabs::before,
+    .tabs::after {
+      position: absolute;
+      top: 0;
+      width: 22px;
+      height: 22px;
+      content: '';
+      pointer-events: none;
+    }
+
+    .tabs::before {
+      left: -22px;
+      border-top-right-radius: 22px;
+      box-shadow: 8px 0 0 0 #08090a;
+    }
+
+    .tabs::after {
+      right: -22px;
+      border-top-left-radius: 22px;
+      box-shadow: -8px 0 0 0 #08090a;
     }
 
     .tab-btn {
-      padding: 8px 16px;
-      border-radius: 0;
-      border: 1px solid var(--border);
-      background: rgba(18, 22, 32, 0.6);
-      color: var(--text-muted);
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #c0c5cb;
       cursor: pointer;
       font-family: var(--font-display);
       font-weight: 500;
@@ -128,20 +165,22 @@
       transition: var(--transition);
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       text-transform: uppercase;
+      white-space: nowrap;
     }
 
     .tab-btn.active {
-      background: var(--bg-panel);
-      color: var(--cyan);
-      border-color: var(--cyan);
+      background: #191a1b;
+      color: #fff;
+      border-color: rgba(198, 48, 54, 0.42);
+      box-shadow: inset 0 -2px 0 #c63036;
     }
 
     .tab-btn:hover:not(.active) {
-      color: var(--text-primary);
-      border-color: var(--text-muted);
-      background: transparent;
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.035);
     }
 
     .status-dot {
@@ -150,6 +189,40 @@
       border-radius: 50%;
       background: var(--green);
       animation: pulse-dot 2s infinite;
+    }
+
+    .benchmark-dot {
+      background: var(--amber);
+      animation: none;
+      box-shadow: 0 0 7px rgba(255, 184, 48, 0.55);
+    }
+
+    .analytics-nav-icon {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .home-tab {
+      justify-content: center;
+      min-width: 34px;
+      padding: 6px 7px;
+    }
+
+    .home-nav-icon {
+      width: 17px;
+      height: 17px;
+      box-sizing: content-box;
+      padding: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     @keyframes pulse-dot {
@@ -196,6 +269,21 @@
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    .sim-scenario-label {
+      color: var(--text-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .sim-scenario-select {
+      min-width: 132px;
+      padding: 7px 9px;
+      color: var(--text-primary);
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
     }
 
     .sim-play-pause {
@@ -560,6 +648,12 @@
       border: 1px solid var(--red);
     }
 
+    .light-badge.monitoring {
+      background: rgba(255, 193, 7, 0.08);
+      color: #f2c14e;
+      border: 1px solid rgba(242, 193, 78, 0.65);
+    }
+
     .vehicle-counts {
       display: flex;
       gap: 10px;
@@ -594,6 +688,10 @@
       font-family: var(--mono);
     }
 
+    .yolo-weight-value {
+      color: #f2c14e;
+    }
+
     .weight-bar-bg {
       height: 4px;
       background: #1a1d24;
@@ -613,6 +711,10 @@
 
     .weight-bar-fill.red-fill {
       background: var(--red);
+    }
+
+    .weight-bar-fill.neutral-fill {
+      background: #657181;
     }
 
     /* TIMER RING */
@@ -1763,6 +1865,10 @@
       grid-column: 1 / -1;
     }
 
+    .analytics-benchmark-panel {
+      padding: 18px 22px;
+    }
+
     .analytics-panel-heading {
       display: flex;
       align-items: flex-start;
@@ -1999,7 +2105,7 @@
 
     .analytics-benchmark-status {
       margin-bottom: 12px;
-      color: var(--text-muted);
+      color: #aeb6c2;
       font-size: 11px;
     }
 
@@ -2007,27 +2113,62 @@
       margin: 0 0 12px;
     }
 
+    .analytics-comparison-headings,
     .analytics-comparison-row {
       display: grid;
-      grid-template-columns: 150px minmax(120px, 1fr) 150px;
+      grid-template-columns: minmax(140px, 0.8fr) minmax(180px, 1fr) minmax(180px, 1fr);
       align-items: center;
-      gap: 12px;
-      margin: 9px 0;
+      gap: 18px;
+    }
+
+    .analytics-comparison-headings {
+      margin-bottom: 5px;
+      color: #c3cad4;
+      font-size: 10px;
+    }
+
+    .analytics-comparison-headings > span:not(:first-child) {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .analytics-comparison-headings i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .analytics-comparison-headings .fixed-heading i {
+      background: var(--red);
+    }
+
+    .analytics-comparison-headings .adaptive-heading i {
+      background: var(--cyan);
+    }
+
+    .analytics-comparison-row {
+      margin: 7px 0;
     }
 
     .analytics-comparison-label {
-      color: var(--text-muted);
+      color: #c3cad4;
       font-size: 11px;
     }
 
-    .analytics-comparison-bars {
+    .analytics-comparison-value {
       display: grid;
-      gap: 4px;
+      grid-template-columns: 54px minmax(50px, 1fr);
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+      font: 10px var(--mono);
     }
 
     .analytics-bar-track {
-      height: 5px;
-      background: #202735;
+      height: 4px;
+      background: #30343c;
+      overflow: hidden;
     }
 
     .analytics-bar-track span {
@@ -2038,15 +2179,6 @@
 
     .analytics-bar-fixed { background: var(--red); }
     .analytics-bar-adaptive { background: var(--cyan); }
-
-    .analytics-comparison-values {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      color: var(--text-primary);
-      font: 10px var(--mono);
-      text-align: right;
-    }
 
     .analytics-improvement-row {
       display: grid;
@@ -2107,9 +2239,23 @@
       }
 
       .tabs {
+        position: static;
         width: 100%;
         margin-left: 0;
+        transform: none;
+        max-width: none;
+        justify-content: flex-start;
+        box-sizing: border-box;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        padding: 5px;
+        box-shadow: none;
         overflow-x: auto;
+      }
+
+      .tabs::before,
+      .tabs::after {
+        display: none;
       }
 
       .analytics-summary-grid {
@@ -2132,6 +2278,7 @@
 
       .sim-map-controls {
         margin-left: auto;
+        flex-wrap: wrap;
       }
 
       .analytics-section-header,
@@ -2148,8 +2295,15 @@
         gap: 6px;
       }
 
-      .analytics-comparison-values {
-        text-align: left;
+      .analytics-comparison-headings,
+      .analytics-comparison-row {
+        grid-template-columns: minmax(100px, 0.65fr) minmax(120px, 1fr) minmax(120px, 1fr);
+        gap: 8px;
+      }
+
+      .analytics-comparison-value {
+        grid-template-columns: 48px minmax(35px, 1fr);
+        gap: 5px;
       }
 
       .analytics-live-status {
@@ -2167,6 +2321,33 @@
       }
     }
 
+    @media(min-width:901px) and (max-width:1180px) {
+      header {
+        padding-right: 14px;
+        padding-left: 14px;
+      }
+
+      .logo {
+        gap: 8px;
+        font-size: 14px;
+      }
+
+      .logo span {
+        font-size: 9px;
+        margin-left: 5px;
+      }
+
+      .tabs {
+        max-width: calc(100% - 280px);
+      }
+
+      .tab-btn {
+        padding-right: 11px;
+        padding-left: 11px;
+        font-size: 11px;
+      }
+    }
+
     /* BMW M-inspired system: motorsport chrome, precise type, and M-stripe accents. */
     header {
       position: sticky;
@@ -2179,6 +2360,7 @@
       right: 0;
       bottom: 0;
       left: 0;
+      z-index: 3;
       height: 4px;
       background: linear-gradient(90deg, #0066b1 0 33.33%, #1c69d4 33.33% 66.66%, #e22718 66.66% 100%);
       content: '';
@@ -2241,7 +2423,21 @@
 
     .hero::before,
     .hero-bg-orb {
-      display: none;
+      display: block;
+    }
+
+    .hero::before {
+      background-image:
+        radial-gradient(ellipse at 50% 12%, rgba(28, 105, 212, 0.11), transparent 58%),
+        radial-gradient(ellipse at 88% 70%, rgba(15, 163, 54, 0.045), transparent 42%);
+    }
+
+    .problem-section {
+      background: linear-gradient(115deg, rgba(0, 102, 177, 0.035), transparent 46%, rgba(226, 39, 24, 0.025));
+    }
+
+    .feature-strip {
+      background: linear-gradient(105deg, rgba(28, 105, 212, 0.035), transparent 48%, rgba(15, 163, 54, 0.025));
     }
 
     .hero-title,
@@ -2296,6 +2492,20 @@
       border-color: transparent;
       background: transparent;
       color: #fff;
+      font-weight: 600;
+      text-shadow: 0 0 10px rgba(157, 49, 61, 0.38);
+      position: relative;
+    }
+
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 1px;
+      height: 2px;
+      background: #9d313d;
+      box-shadow: 0 0 8px rgba(157, 49, 61, 0.5);
     }
 
     .tab-btn:hover:not(.active) {
@@ -2414,8 +2624,8 @@
     .solution-visual {
       border-color: #262626;
       background: #0d0d0d;
-      --text-muted: #bbbbbb;
-      --text-dim: #7e7e7e;
+      --text-muted: #c2c7ce;
+      --text-dim: #a6adb7;
       --text-primary: #fff;
     }
 
@@ -2472,5 +2682,260 @@
     :focus-visible {
       outline: 2px solid #1c69d4;
       outline-offset: 2px;
+    }
+
+    /* Shared premium glass surfaces. Keep page structure and signal colors intact. */
+    :root {
+      --glass-strong: rgba(14, 18, 24, 0.84);
+      --glass-panel: rgba(20, 24, 31, 0.72);
+      --glass-border: rgba(224, 233, 244, 0.13);
+      --glass-highlight: rgba(255, 255, 255, 0.055);
+      --glass-shadow: 0 14px 34px rgba(0, 0, 0, 0.24);
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 8% 4%, rgba(0, 102, 177, 0.13), transparent 32%),
+        radial-gradient(ellipse at 96% 16%, rgba(226, 39, 24, 0.08), transparent 28%),
+        radial-gradient(ellipse at 50% 100%, rgba(15, 163, 54, 0.045), transparent 40%),
+        #05070a;
+      background-attachment: fixed;
+    }
+
+    header {
+      background: rgba(5, 7, 10, 0.86);
+      border-bottom-color: rgba(220, 230, 240, 0.16);
+      -webkit-backdrop-filter: blur(18px) saturate(125%);
+      backdrop-filter: blur(18px) saturate(125%);
+    }
+
+    .tabs {
+      background: rgba(8, 10, 13, 0.9);
+      border: 1px solid var(--glass-border);
+      border-top: 0;
+      -webkit-backdrop-filter: blur(20px) saturate(130%);
+      backdrop-filter: blur(20px) saturate(130%);
+    }
+
+    .card,
+    .analytics-panel,
+    .analytics-summary-card,
+    .problem-card,
+    .feature-item,
+    .solution-visual,
+    .lane-card,
+    .stat-mini,
+    .vpd-card,
+    .compare-timer-card,
+    .bar-race-section,
+    .sim-progress-wrap,
+    .winner-banner.visible {
+      border: 1px solid var(--glass-border);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), transparent 48%), var(--glass-panel);
+      box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+      -webkit-backdrop-filter: blur(18px) saturate(120%);
+      backdrop-filter: blur(18px) saturate(120%);
+    }
+
+    .card-header {
+      background: rgba(255, 255, 255, 0.025);
+      border-bottom-color: rgba(224, 233, 244, 0.1);
+    }
+
+    .problem-card,
+    .feature-item {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.05), transparent 70%), rgba(15, 19, 25, 0.68);
+    }
+
+    .problem-card:hover,
+    .feature-item:hover {
+      border-color: rgba(224, 233, 244, 0.23);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 34px rgba(0, 0, 0, 0.3);
+    }
+
+    .analytics-summary-card,
+    .stat-mini,
+    .analytics-wait-grid > div,
+    .analytics-improvement-row > div {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.045), transparent 75%), rgba(15, 19, 25, 0.72);
+      border-color: rgba(224, 233, 244, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+
+    .lane-card {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.04), transparent 70%), rgba(15, 19, 25, 0.76);
+    }
+
+    .lane-card.light-green {
+      background: linear-gradient(135deg, rgba(15, 163, 54, 0.075), transparent 72%), rgba(15, 19, 25, 0.78);
+      border-color: rgba(15, 163, 54, 0.62);
+    }
+
+    .lane-card.light-red {
+      background: linear-gradient(135deg, rgba(226, 39, 24, 0.075), transparent 72%), rgba(15, 19, 25, 0.78);
+      border-color: rgba(226, 39, 24, 0.62);
+    }
+
+    .compare-fixed-header,
+    .compare-ai-header,
+    .compare-timer-fixed,
+    .compare-timer-ai {
+      -webkit-backdrop-filter: blur(16px) saturate(120%);
+      backdrop-filter: blur(16px) saturate(120%);
+    }
+
+    .compare-fixed-header,
+    .compare-timer-fixed {
+      background: linear-gradient(135deg, rgba(226, 39, 24, 0.075), transparent 75%), rgba(16, 18, 23, 0.72);
+      border-color: rgba(226, 39, 24, 0.44);
+    }
+
+    .compare-ai-header,
+    .compare-timer-ai {
+      background: linear-gradient(135deg, rgba(28, 105, 212, 0.095), transparent 75%), rgba(16, 18, 23, 0.72);
+      border-color: rgba(28, 105, 212, 0.48);
+    }
+
+    .analytics-chart-wrap,
+    .analytics-comparison-chart,
+    .canvas-wrap,
+    .mini-canvas-wrap,
+    .video-wrapper {
+      background: rgba(5, 8, 12, 0.56);
+      border-color: rgba(224, 233, 244, 0.13);
+    }
+
+    .analytics-grid-line {
+      stroke: rgba(190, 205, 224, 0.2);
+    }
+
+    .analytics-bar-track,
+    .analytics-lane-meter,
+    .progress-track {
+      background: rgba(130, 150, 176, 0.2);
+    }
+
+    .btn,
+    .btn-hero-primary,
+    .btn-hero-secondary,
+    .analytics-run-button,
+    .quad-btn,
+    .btn-corridor,
+    .sim-scenario-select {
+      border-color: rgba(224, 233, 244, 0.22);
+      background-color: rgba(18, 22, 29, 0.62);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+
+    .btn:hover,
+    .btn-hero-primary:hover,
+    .btn-hero-secondary:hover,
+    .analytics-run-button:hover:not(:disabled),
+    .quad-btn:hover:not(.active-q) {
+      border-color: rgba(224, 233, 244, 0.42);
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-emergency,
+    .btn-corridor {
+      background: linear-gradient(135deg, rgba(226, 39, 24, 0.13), rgba(18, 22, 29, 0.72));
+      border-color: rgba(226, 39, 24, 0.7);
+    }
+
+    .hero,
+    .problem-section,
+    .solution-section,
+    .feature-strip,
+    .cta-section {
+      background-color: transparent;
+    }
+
+    .hero::before {
+      background-image:
+        radial-gradient(ellipse at 50% 18%, rgba(28, 105, 212, 0.13), transparent 58%),
+        radial-gradient(ellipse at 88% 74%, rgba(15, 163, 54, 0.055), transparent 42%);
+    }
+
+    .problem-section {
+      background-image: linear-gradient(115deg, rgba(0, 102, 177, 0.045), transparent 46%, rgba(226, 39, 24, 0.035));
+    }
+
+    .feature-strip {
+      background-image: linear-gradient(105deg, rgba(28, 105, 212, 0.045), transparent 48%, rgba(15, 163, 54, 0.035));
+    }
+
+    .hero-badge,
+    .section-badge,
+    .analytics-source-label,
+    .analytics-live-status {
+      border-color: rgba(224, 233, 244, 0.17);
+      background: rgba(17, 21, 28, 0.68);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+
+    .hero-badge,
+    .section-badge,
+    .analytics-source-label,
+    .analytics-live-status,
+    .light-badge,
+    .compare-badge {
+      border-radius: 6px;
+    }
+
+    .card,
+    .analytics-panel,
+    .analytics-summary-card,
+    .problem-card,
+    .feature-item,
+    .solution-visual,
+    .canvas-wrap,
+    .video-wrapper,
+    .lane-card,
+    .stat-mini,
+    .vpd-card,
+    .compare-timer-card,
+    .bar-race-section,
+    .sim-progress-wrap,
+    .winner-banner,
+    .analytics-wait-grid > div,
+    .analytics-improvement-row > div {
+      border-radius: 9px;
+    }
+
+    .btn,
+    .btn-hero-primary,
+    .btn-hero-secondary,
+    .analytics-run-button,
+    .btn-corridor,
+    .quad-btn {
+      border-radius: 6px;
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .card,
+      .analytics-panel,
+      .analytics-summary-card,
+      .problem-card,
+      .feature-item,
+      .solution-visual,
+      .lane-card,
+      .stat-mini,
+      .vpd-card,
+      .compare-timer-card,
+      .bar-race-section,
+      .sim-progress-wrap,
+      .tabs,
+      header {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background-color: #11151b;
+      }
     }
   

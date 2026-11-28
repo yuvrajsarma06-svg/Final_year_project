@@ -1,7 +1,9 @@
 import { io } from 'socket.io-client';
+import { createComparisonDemandSchedule, JsSimEngine, SeededRandom } from './comparisonSimulation.js';
+import { createIntersectionCanvas } from './intersectionCanvas.js';
 
 export function createDashboardController(handlers = {}) {
-  let miniFrameId = null, mainFrameId = null, frameCounterTimer = null;
+  let miniFrameId = null;
   
   /* ===============================================================
          TAB SWITCHING
@@ -32,16 +34,23 @@ export function createDashboardController(handlers = {}) {
          SIMULATION STATE (backend)
          =============================================================== */
       let simState = null;
+      let intersectionCanvas = null;
+      let simulationStarted = false;
   
-      socket.on('sim_state', state => { simState = state; updateSimDashboard(state); });
+      socket.on('sim_state', state => {
+        simState = state;
+        if (!state.paused) simulationStarted = true;
+        updateSimDashboard(state);
+      });
   
       function updateSimDashboard(state) {
         const paused = state.paused === true;
         const playPauseButton = document.getElementById('sim-play-pause');
         const liveBadge = document.getElementById('sim-live-badge');
         if (playPauseButton) {
-          playPauseButton.textContent = paused ? 'Resume' : 'Pause';
-          playPauseButton.setAttribute('aria-label', paused ? 'Resume simulation' : 'Pause simulation');
+          const initialStart = !simulationStarted && paused;
+          playPauseButton.textContent = initialStart ? 'Start' : paused ? 'Resume' : 'Pause';
+          playPauseButton.setAttribute('aria-label', `${playPauseButton.textContent} simulation`);
           playPauseButton.setAttribute('aria-pressed', String(paused));
         }
         if (liveBadge) {
@@ -91,25 +100,38 @@ export function createDashboardController(handlers = {}) {
       function updateYoloDashboard(state) {
         const aQ = state.active_quad;
         document.getElementById('yolo-active-label').textContent = state.quads[aQ]?.name || '—';
-        updateRing('yolo-ring-fill', 'yolo-timer-val', state.timer, 60, state.emergency ? 'var(--red)' : 'var(--green)', 251.2);
+        updateRing('yolo-ring-fill', 'yolo-timer-val', state.timer, state.emergency ? 20 : 18, state.emergency ? 'var(--red)' : 'var(--green)', 251.2);
         const eb = document.getElementById('yolo-emergency-banner'), eb2 = document.getElementById('yolo-emerg-btn');
-        state.emergency ? (eb.classList.add('visible'), eb2.classList.add('active-emerg')) : (eb.classList.remove('visible'), eb2.classList.remove('active-emerg'));
+        const activeLaneName = state.quads[aQ]?.name || '—';
+        document.getElementById('yolo-active-label').textContent = state.emergency
+          ? activeLaneName
+          : '';
+        state.emergency ? eb.classList.add('visible') : eb.classList.remove('visible');
+        if (eb2) {
+          eb2.textContent = state.manual_emergency ? 'CANCEL EMERGENCY CORRIDOR' : 'TRIGGER EMERGENCY CORRIDOR';
+          eb2.classList.toggle('active-emerg', state.manual_emergency === true);
+          eb2.setAttribute('aria-pressed', String(state.manual_emergency === true));
+        }
         const maxW = Math.max(...state.quads.map(q => q.weight), 1);
         for (let i = 0; i < 4; i++) {
           const card = document.getElementById('yolo-card-' + i);
           if (i < state.n_lanes) {
             card.style.display = 'block';
             const q = state.quads[i], isA = i === aQ, pct = Math.min(100, (q.weight / maxW) * 100);
-            card.className = 'lane-card light-' + q.light + (isA ? ' active-lane-card' : '');
+            const corridorActive = state.emergency === true;
+            card.className = corridorActive ? 'lane-card light-' + q.light : 'lane-card';
             const badge = document.getElementById('yolo-badge-' + i);
-            badge.textContent = q.light.toUpperCase(); badge.className = 'light-badge ' + q.light;
+            badge.textContent = corridorActive ? q.light.toUpperCase() : 'MONITORING';
+            badge.className = corridorActive ? 'light-badge ' + q.light : 'light-badge monitoring';
             document.getElementById('yolo-count-car-' + i).textContent = q.counts.car || 0;
             document.getElementById('yolo-count-truck-' + i).textContent = q.counts.truck || 0;
             document.getElementById('yolo-count-bus-' + i).textContent = q.counts.bus || 0;
             document.getElementById('yolo-count-motorcycle-' + i).textContent = q.counts.motorcycle || 0;
             document.getElementById('yolo-weight-label-' + i).textContent = q.weight + ' · ' + q.green_time + 's green';
+            document.getElementById('yolo-weight-label-' + i).classList.add('yolo-weight-value');
             const bar = document.getElementById('yolo-bar-fill-' + i);
-            bar.style.width = pct + '%'; bar.className = 'weight-bar-fill ' + (isA ? 'green-fill' : 'red-fill');
+            bar.style.width = pct + '%';
+            bar.className = 'weight-bar-fill ' + (corridorActive ? (isA ? 'green-fill' : 'red-fill') : 'neutral-fill');
             document.getElementById('yolo-emerg-label-' + i).style.display = q.emergency ? 'block' : 'none';
           } else { card.style.display = 'none'; }
         }
@@ -144,23 +166,41 @@ export function createDashboardController(handlers = {}) {
         if (cancelBtn) cancelBtn.classList.remove('visible');
       }
       function toggleSimulation() {
-        socket.emit(simState?.paused ? 'resume_simulation' : 'pause_simulation');
+        if (!simState) return;
+        if (!socket.connected) {
+          window.alert('Cannot control the simulation while disconnected from the backend.');
+          return;
+        }
+        if (!simulationStarted) {
+          const selector = document.getElementById('sim-scenario');
+          socket.emit('start_simulation_scenario', { scenario: selector?.value || 'balanced' }, result => {
+            if (!result?.ok) {
+              window.alert(result?.error || 'The simulation could not be started.');
+              return;
+            }
+            simulationStarted = true;
+            intersectionCanvas.clearVehicles();
+          });
+          return;
+        }
+        socket.emit(simState.paused ? 'resume_simulation' : 'pause_simulation');
       }
       function resetSimulation() {
-        if (!window.confirm('Reset the simulation and clear its current statistics?')) return;
         if (!socket.connected) {
           window.alert('Cannot reset the simulation while disconnected from the backend.');
           return;
         }
+        simulationStarted = false;
         socket.emit('reset_simulation', result => {
           if (!result?.ok) {
             window.alert('The simulation could not be reset.');
             return;
           }
-          Object.values(vehicleState).forEach(vehicles => vehicles.splice(0));
+          intersectionCanvas.clearVehicles();
+          if (simState) updateSimDashboard(simState);
         });
       }
-      function triggerYoloEmergency() { socket.emit('yolo_emergency_override'); document.getElementById('yolo-emerg-btn').classList.add('active-emerg'); }
+      function triggerYoloEmergency() { socket.emit('yolo_emergency_override'); }
       function startAnalyticsComparison() { socket.emit('start_analytics_comparison'); }
   
       function setQuads(n) {
@@ -178,208 +218,44 @@ export function createDashboardController(handlers = {}) {
       function useSampleAll() { fetch('/use_sample_all'); }
       function clearAllLanes() { for (let i = 0; i < 4; i++) clearLaneVideo(i); }
   
-      /* ===============================================================
-         COMPARISON ENGINE — pure JS (same logic as sim_engine.py)
-         =============================================================== */
-      class SeededRandom {
-        constructor(seed) { this.s = Math.abs(seed) % 2147483647 || 1; }
-        next() { return this.s = this.s * 16807 % 2147483647; }
-        random() { return (this.next() - 1) / 2147483646; }
-        randint(lo, hi) { return lo + Math.floor(this.random() * (hi - lo + 1)); }
-      }
-  
-      const MAX_ADAPTIVE_WAIT_SECONDS = 45;
-      const MAX_ADAPTIVE_GREEN_SECONDS = 12;
-      const ADAPTIVE_PRIORITY_START_SECONDS = (
-        MAX_ADAPTIVE_WAIT_SECONDS - 3 * MAX_ADAPTIVE_GREEN_SECONDS
-      );
-
-      function createComparisonDemandSchedule(seed, ticks) {
-        const rng = new SeededRandom(seed ^ 0x5EED);
-        return Array.from({ length: ticks }, () => {
-          const demand = {};
-          for (const lane of ['N', 'S', 'E', 'W']) {
-            if (rng.random() < 0.6) {
-              const typeRoll = rng.random();
-              demand[lane] = {
-                type: typeRoll < 0.7 ? 'cars' : typeRoll < 0.9 ? 'trucks' : 'buses',
-                count: rng.randint(1, 3),
-              };
-            } else {
-              demand[lane] = null;
-            }
-          }
-          return demand;
-        });
-      }
-
-      class JsSimEngine {
-        constructor(mode, seed, demandSchedule) {
-          this.mode = mode; this.rng = new SeededRandom(seed);
-          this.demandSchedule = demandSchedule;
-          this.lanes = {}; this.vehicleQueues = {};
-          this.elapsedSeconds = 0; this.nextVehicleId = 1;
-          let initialVehicleCount = 0;
-          for (const l of ['N', 'S', 'E', 'W']) {
-            this.lanes[l] = { cars: this.rng.randint(2, 8), trucks: this.rng.randint(0, 3), buses: this.rng.randint(0, 2) };
-            this.vehicleQueues[l] = { cars: [], trucks: [], buses: [] };
-            for (const vt of ['cars', 'trucks', 'buses']) {
-              for (let i = 0; i < this.lanes[l][vt]; i++) {
-                this._addVehicle(l, vt, 0);
-                initialVehicleCount++;
-              }
-            }
-          }
-          this._recalcWeights();
-          this.activeLane = 'N'; this.timer = this._getTimer('N');
-          this.priorityHold = false;
-          this.stats = {
-            vehicles_passed: 0,
-            cycles: 0,
-            total_wait_seconds: 0,
-            vehicles_measured: 0,
-            vehicles_arrived: initialVehicleCount,
-          };
-        }
-        _addVehicle(lane, type, arrivedAt) {
-          this.vehicleQueues[lane][type].push({
-            id: `${this.mode}-${lane}-${this.nextVehicleId++}`,
-            arrivedAt,
-          });
-        }
-        _recordDepartures(lane, type, count) {
-          for (let i = 0; i < count; i++) {
-            const vehicle = this.vehicleQueues[lane][type].shift();
-            if (!vehicle) continue;
-            this.stats.total_wait_seconds += this.elapsedSeconds - vehicle.arrivedAt;
-            this.stats.vehicles_measured += 1;
-          }
-        }
-        _wt(l) { const d = this.lanes[l]; return Math.round((d.cars * 1.0 + d.trucks * 1.5 + d.buses * 2.5) * 10) / 10; }
-        _recalcWeights() { this.weights = {}; for (const l of ['N', 'S', 'E', 'W']) this.weights[l] = this._wt(l); }
-        _getTimer(l) { return this.mode === 'fixed' ? 30 : Math.max(6, Math.min(MAX_ADAPTIVE_GREEN_SECONDS, Math.round(this.weights[l] * 1.2))); }
-        _laneVehicleCount(lane) { return this.lanes[lane].cars + this.lanes[lane].trucks + this.lanes[lane].buses; }
-        _oldestWaitSeconds(lane) {
-          const arrivals = Object.values(this.vehicleQueues[lane])
-            .filter((queue) => queue.length)
-            .map((queue) => queue[0].arrivedAt);
-          return arrivals.length ? this.elapsedSeconds - Math.min(...arrivals) : 0;
-        }
-        _prioritizeOverdueLane() {
-          if (this.priorityHold) {
-            const hardOverdueExists = ['N', 'S', 'E', 'W'].some((lane) => (
-              lane !== this.activeLane
-              && this._oldestWaitSeconds(lane) >= MAX_ADAPTIVE_WAIT_SECONDS
-            ));
-            if (this.timer > 0 && !hardOverdueExists) return;
-            this.priorityHold = false;
-          }
-          const overdue = ['N', 'S', 'E', 'W'].filter((lane) => (
-            lane !== this.activeLane
-            && this._oldestWaitSeconds(lane) >= ADAPTIVE_PRIORITY_START_SECONDS
-          ));
-          if (!overdue.length) return;
-          this.activeLane = overdue.reduce((best, lane) => (
-            this._oldestWaitSeconds(lane) > this._oldestWaitSeconds(best)
-              || (this._oldestWaitSeconds(lane) === this._oldestWaitSeconds(best)
-                && this.weights[lane] > this.weights[best])
-              ? lane
-              : best
-          ));
-          this.timer = this._getTimer(this.activeLane);
-          this.priorityHold = true;
-        }
-        _nextLane() {
-          if (this.mode === 'fixed') { const idx = ['N', 'S', 'E', 'W'].indexOf(this.activeLane); return ['N', 'S', 'E', 'W'][(idx + 1) % 4]; }
-          const queuedLanes = ['N', 'S', 'E', 'W'].filter((lane) => (
-            lane !== this.activeLane && this._laneVehicleCount(lane) > 0
-          ));
-          if (queuedLanes.length) {
-            return queuedLanes.reduce((best, lane) => (
-              this.weights[lane] > this.weights[best]
-                || (this.weights[lane] === this.weights[best]
-                  && this._oldestWaitSeconds(lane) > this._oldestWaitSeconds(best))
-                ? lane
-                : best
-            ));
-          }
-          if (this._laneVehicleCount(this.activeLane) > 0) return this.activeLane;
-          const idx = ['N', 'S', 'E', 'W'].indexOf(this.activeLane);
-          return ['N', 'S', 'E', 'W'][(idx + 1) % 4];
-        }
-        tick() {
-          this.elapsedSeconds += 1;
-          if (this.mode === 'dynamic') this._prioritizeOverdueLane();
-          for (const lane of ['N', 'S', 'E', 'W']) {
-            const arrival = this.demandSchedule[this.elapsedSeconds - 1][lane];
-            if (arrival) {
-              this.lanes[lane][arrival.type] += arrival.count;
-              this.stats.vehicles_arrived += arrival.count;
-              for (let i = 0; i < arrival.count; i++) {
-                this._addVehicle(lane, arrival.type, this.elapsedSeconds);
-              }
-            }
-            if (lane === this.activeLane) {
-              for (const vt of ['cars', 'trucks', 'buses']) {
-                const dep = this.rng.randint(1, 4);
-                const act = Math.min(this.lanes[lane][vt], dep);
-                this.lanes[lane][vt] = Math.max(0, this.lanes[lane][vt] - dep);
-                this._recordDepartures(lane, vt, act);
-                this.stats.vehicles_passed += act;
-              }
-            }
-          }
-          this._recalcWeights();
-          this.timer -= 1;
-          if (this.timer <= 0) { this.activeLane = this._nextLane(); this.timer = this._getTimer(this.activeLane); this.stats.cycles += 1; this.priorityHold = this.mode === 'dynamic' && this._oldestWaitSeconds(this.activeLane) >= ADAPTIVE_PRIORITY_START_SECONDS; }
-          return this._state();
-        }
-        _state() {
-          const s = { lanes: {}, active_lane: this.activeLane, timer: this.timer, stats: this.stats, weights: this.weights };
-          let pendingWaitSeconds = 0;
-          let pendingVehicles = 0;
-          for (const laneQueues of Object.values(this.vehicleQueues)) {
-            for (const queue of Object.values(laneQueues)) {
-              pendingVehicles += queue.length;
-              pendingWaitSeconds += queue.reduce(
-                (total, vehicle) => total + this.elapsedSeconds - vehicle.arrivedAt,
-                0,
-              );
-            }
-          }
-          s.wait_measurement = {
-            total_wait_seconds: this.stats.total_wait_seconds + pendingWaitSeconds,
-            vehicles_measured: this.stats.vehicles_arrived,
-            waiting_vehicle_count: pendingVehicles,
-          };
-          for (const l of ['N', 'S', 'E', 'W']) s.lanes[l] = { ...this.lanes[l], weight: this.weights[l], green_time: this._getTimer(l), light: l === this.activeLane ? 'green' : 'red' };
-          return s;
-        }
-      }
-  
-      let cmpRunning = false, cmpInterval = null, cmpFixed = null, cmpAI = null, cmpTick = 0;
+      let cmpRunning = false, cmpPaused = false, cmpInterval = null, cmpFixed = null, cmpAI = null, cmpTick = 0;
       const CMP_MAX = 60;
       let fixedState = null, aiState = null;
       let fixedQueueTotal = 0, adaptiveQueueTotal = 0;
   
       function startComparison() {
-        if (cmpRunning) return;
+        const btn = document.getElementById('compare-start-btn');
+        if (cmpRunning) {
+          clearInterval(cmpInterval);
+          cmpRunning = false;
+          cmpPaused = true;
+          btn.textContent = 'Resume';
+          return;
+        }
+        if (cmpPaused) {
+          cmpPaused = false;
+          cmpRunning = true;
+          btn.textContent = 'Pause';
+          cmpInterval = setInterval(runCmpTick, 200);
+          return;
+        }
         const seed = Math.floor(Date.now() / 1000);
-        const demandSchedule = createComparisonDemandSchedule(seed, CMP_MAX);
-        cmpFixed = new JsSimEngine('fixed', seed, demandSchedule);
-        cmpAI = new JsSimEngine('dynamic', seed, demandSchedule);
+        const scenario = document.getElementById('compare-scenario').value;
+        const demandSchedule = createComparisonDemandSchedule(seed, CMP_MAX, scenario);
+        cmpFixed = new JsSimEngine('fixed', seed, demandSchedule, scenario);
+        cmpAI = new JsSimEngine('dynamic', seed, demandSchedule, scenario);
         cmpTick = 0; cmpRunning = true;
+        cmpPaused = false;
         fixedQueueTotal = 0; adaptiveQueueTotal = 0;
         fixedState = null; aiState = null;
         for (const k of ['N', 'S', 'E', 'W']) { cmpVehF[k] = []; cmpVehA[k] = []; }
         document.getElementById('winner-banner').classList.remove('visible');
-        const btn = document.getElementById('compare-start-btn');
-        btn.disabled = true; btn.textContent = 'Running...';
+        btn.disabled = false; btn.textContent = 'Pause';
         cmpInterval = setInterval(runCmpTick, 200);
       }
   
       function resetComparison() {
-        clearInterval(cmpInterval); cmpRunning = false; cmpFixed = null; cmpAI = null; cmpTick = 0; fixedState = null; aiState = null;
+        clearInterval(cmpInterval); cmpRunning = false; cmpPaused = false; cmpFixed = null; cmpAI = null; cmpTick = 0; fixedState = null; aiState = null;
         fixedQueueTotal = 0; adaptiveQueueTotal = 0;
         for (const k of ['N', 'S', 'E', 'W']) { cmpVehF[k] = []; cmpVehA[k] = []; }
         ['vpd-fixed', 'vpd-ai'].forEach(id => document.getElementById(id).textContent = '0');
@@ -391,7 +267,7 @@ export function createDashboardController(handlers = {}) {
         document.getElementById('ct-lane-fixed').textContent = '—'; document.getElementById('ct-lane-ai').textContent = '—';
         document.getElementById('ct-val-fixed').textContent = '—'; document.getElementById('ct-val-ai').textContent = '—';
         document.getElementById('lane-breakdown-fixed').innerHTML = ''; document.getElementById('lane-breakdown-ai').innerHTML = '';
-        const btn = document.getElementById('compare-start-btn'); btn.disabled = false; btn.textContent = 'Start Comparison';
+        const btn = document.getElementById('compare-start-btn'); btn.disabled = false; btn.textContent = 'Start';
       }
   
       function runCmpTick() {
@@ -514,15 +390,16 @@ export function createDashboardController(handlers = {}) {
   
       function finishComparison() {
         cmpRunning = false;
+        cmpPaused = false;
         clearInterval(cmpInterval);
         const btn = document.getElementById('compare-start-btn'); btn.disabled = false; btn.textContent = 'Run Again';
         const vF = fixedState ? fixedState.stats.vehicles_passed : 0, vA = aiState ? aiState.stats.vehicles_passed : 0;
-        const diff = vF > 0 ? Math.round(((vA - vF) / vF) * 100) : 0;
+        const diff = vF > 0 ? (((vA - vF) / vF) * 100).toFixed(1) : '0.0';
         const banner = document.getElementById('winner-banner');
         if (vA > vF) {
-          document.getElementById('winner-title').textContent = 'AI Dynamic Timing Wins';
+          document.getElementById('winner-title').textContent = 'SmartFlow AI Performance';
           document.getElementById('winner-pct').textContent = '+' + diff + '%';
-          document.getElementById('winner-desc').textContent = 'more vehicles cleared (' + vA + ' vs ' + vF + ') over fixed 30-second timing';
+          document.getElementById('winner-desc').textContent = 'Increase in Vehicle Throughput (' + vA + ' vs ' + vF + ') Compared to Fixed-Time Signal Control';
           banner.style.background = 'linear-gradient(135deg,rgba(0,220,130,0.2),rgba(0,220,130,0.05))';
           banner.style.borderColor = 'rgba(0,220,130,0.4)';
           document.getElementById('winner-pct').style.color = 'var(--green)';
@@ -552,24 +429,38 @@ export function createDashboardController(handlers = {}) {
       const _rng = new SeededRandom(99);
   
       function drawMiniRoad(ct, cw, ch, cx, cy, rw) {
-        ct.fillStyle = '#0d1117'; ct.fillRect(0, 0, cw, ch);
-        ct.fillStyle = '#1a1d2e';
+        ct.fillStyle = '#101b22'; ct.fillRect(0, 0, cw, ch);
+        // Soft city blocks frame the asphalt without changing vehicle geometry.
+        ct.fillStyle = '#15252b';
+        [[12, 12, cx - rw - 22, cy - rw - 22], [cx + rw + 10, 12, cw - cx - rw - 22, cy - rw - 22],
+          [12, cy + rw + 10, cx - rw - 22, ch - cy - rw - 22], [cx + rw + 10, cy + rw + 10, cw - cx - rw - 22, ch - cy - rw - 22]]
+          .forEach(([x, y, w, h]) => { ct.beginPath(); ct.roundRect(x, y, w, h, 8); ct.fill(); });
+        ct.fillStyle = '#27353d';
         ct.fillRect(0, cy - rw, cw, rw * 2); ct.fillRect(cx - rw, 0, rw * 2, ch);
-        ct.fillStyle = '#13151f'; ct.fillRect(cx - rw, cy - rw, rw * 2, rw * 2);
-        ct.strokeStyle = '#3a4460'; ct.lineWidth = 1; ct.setLineDash([10, 8]);
+        ct.fillStyle = '#303d43'; ct.fillRect(cx - rw, cy - rw, rw * 2, rw * 2);
+        ct.strokeStyle = 'rgba(239, 214, 151, 0.55)'; ct.lineWidth = 1.5; ct.setLineDash([10, 8]);
         ct.beginPath(); ct.moveTo(0, cy); ct.lineTo(cx - rw, cy); ct.moveTo(cx + rw, cy); ct.lineTo(cw, cy); ct.stroke();
         ct.beginPath(); ct.moveTo(cx, 0); ct.lineTo(cx, cy - rw); ct.moveTo(cx, cy + rw); ct.lineTo(cx, ch); ct.stroke();
         ct.setLineDash([]);
-        ct.strokeStyle = 'rgba(240,244,255,0.5)'; ct.lineWidth = 2;
+        ct.strokeStyle = 'rgba(245, 247, 238, 0.72)'; ct.lineWidth = 2;
         ct.beginPath(); ct.moveTo(cx - rw + 3, cy - rw); ct.lineTo(cx + rw - 3, cy - rw); ct.stroke();
         ct.beginPath(); ct.moveTo(cx - rw + 3, cy + rw); ct.lineTo(cx + rw - 3, cy + rw); ct.stroke();
         ct.beginPath(); ct.moveTo(cx + rw, cy - rw + 3); ct.lineTo(cx + rw, cy + rw - 3); ct.stroke();
         ct.beginPath(); ct.moveTo(cx - rw, cy - rw + 3); ct.lineTo(cx - rw, cy + rw - 3); ct.stroke();
+        // Crosswalk bars at each stop line.
+        ct.strokeStyle = 'rgba(245,247,238,0.62)'; ct.lineWidth = 2; ct.setLineDash([]);
+        for (let offset = -rw + 7; offset <= rw - 7; offset += 8) {
+          ct.beginPath(); ct.moveTo(cx + offset, cy - rw + 5); ct.lineTo(cx + offset, cy - rw + 14); ct.stroke();
+          ct.beginPath(); ct.moveTo(cx + offset, cy + rw - 14); ct.lineTo(cx + offset, cy + rw - 5); ct.stroke();
+          ct.beginPath(); ct.moveTo(cx - rw + 5, cy + offset); ct.lineTo(cx - rw + 14, cy + offset); ct.stroke();
+          ct.beginPath(); ct.moveTo(cx + rw - 14, cy + offset); ct.lineTo(cx + rw - 5, cy + offset); ct.stroke();
+        }
       }
   
       function drawMiniLight(ct, x, y, state) {
-        ct.fillStyle = '#1a1d2e';
-        ct.beginPath(); ct.roundRect(x - 9, y - 24, 18, 48, 3); ct.fill();
+        ct.fillStyle = '#111a20';
+        ct.beginPath(); ct.roundRect(x - 10, y - 25, 20, 50, 5); ct.fill();
+        ct.strokeStyle = '#708087'; ct.lineWidth = 1; ct.stroke();
         ct.fillStyle = state === 'red' ? '#ff3b5c' : 'rgba(255,59,92,0.18)';
         if (state === 'red') { ct.shadowColor = '#ff3b5c'; ct.shadowBlur = 8; }
         ct.beginPath(); ct.arc(x, y - 12, 5, 0, Math.PI * 2); ct.fill(); ct.shadowBlur = 0;
@@ -579,17 +470,22 @@ export function createDashboardController(handlers = {}) {
       }
   
       function drawMiniVehicle(ct, x, y, dir, type, ci) {
-        const cols = { car: ['#3b9eff', '#b06bff', '#ffb830', '#ff6b9d'], truck: ['#ff8c42'], bus: ['#00e5ff'] };
+        const cols = { car: ['#61c5fa', '#c39aff', '#ffc96b', '#ff8f9a'], truck: ['#ffad69'], bus: ['#5de3d0'] };
         const col = (cols[type] || cols.car)[ci % (cols[type] || cols.car).length];
         const isH = dir === 'E' || dir === 'W';
         let vw = type === 'bus' ? 15 : 11, vh = type === 'bus' ? 25 : type === 'truck' ? 22 : 18;
         if (isH) { [vw, vh] = [vh, vw]; }
-        ct.fillStyle = col; ct.shadowColor = col; ct.shadowBlur = 4;
-        ct.beginPath(); ct.roundRect(x - vw / 2, y - vh / 2, vw, vh, 2); ct.fill(); ct.shadowBlur = 0;
+        ct.fillStyle = 'rgba(5, 10, 13, 0.55)';
+        ct.beginPath(); ct.roundRect(x - vw / 2 + 1, y - vh / 2 + 2, vw, vh, 4); ct.fill();
+        ct.fillStyle = col; ct.shadowColor = col; ct.shadowBlur = 3;
+        ct.beginPath(); ct.roundRect(x - vw / 2, y - vh / 2, vw, vh, 4); ct.fill(); ct.shadowBlur = 0;
+        ct.fillStyle = 'rgba(242, 248, 244, 0.68)';
+        ct.fillRect(x - vw / 2 + 2, y - vh / 2 + 3, Math.max(2, vw - 4), Math.max(3, vh * 0.22));
       }
   
-      function renderMini(ct, state, veh, cw, ch, cx, cy, rw, lw) {
+      function renderMini(ct, state, veh, cw, ch, cx, cy, rw, lw, tickScale = 0) {
         if (!state) {
+          veh._lastTick = null;
           ct.fillStyle = '#030508'; ct.fillRect(0, 0, cw, ch);
           ct.fillStyle = 'rgba(255,255,255,0.15)'; ct.font = '12px Inter,sans-serif'; ct.textAlign = 'center';
           ct.fillText('Press Start Comparison', cw / 2, ch / 2); return;
@@ -602,6 +498,8 @@ export function createDashboardController(handlers = {}) {
           W: { axis: 'x', dir: 1, bx: 0, by: cy - lw / 2, stop: cx - rw - 4 },
         };
         const sp = 28;
+        const isNewTick = veh._lastTick !== state.elapsed_seconds;
+        if (isNewTick) veh._lastTick = state.elapsed_seconds;
         for (const k of ['N', 'S', 'E', 'W']) {
           const lane = state.lanes[k]; if (!lane) continue;
           const cfg = LMAP[k], isG = lane.light === 'green', tot = lane.cars + lane.trucks + lane.buses;
@@ -615,45 +513,50 @@ export function createDashboardController(handlers = {}) {
             return true;
           });
   
-          // 2. Adjust status of waiting vehicles to match queue size (tot)
+          // Reconcile queue entries only once per simulation tick, not on
+          // every animation frame.
           let waiting = veh[k].filter(v => v.status === 'waiting');
-          while (waiting.length > tot) {
-            const firstWaiting = veh[k].find(v => v.status === 'waiting');
-            if (firstWaiting) firstWaiting.status = 'crossing';
-            waiting = veh[k].filter(v => v.status === 'waiting');
-          }
-          while (waiting.length < tot) {
-            const types = ['car', 'car', 'car', 'truck', 'bus'], t = types[Math.floor(_rng.random() * types.length)];
-            let newV = { type: t, ci: Math.floor(_rng.random() * 4), status: 'waiting' };
-            if (cfg.axis === 'y') {
-              newV.x = cfg.bx + (_rng.random() - 0.5) * 6;
-              if (cfg.dir > 0) newV.y = waiting.length > 0 ? Math.min(-sp, waiting[waiting.length - 1].y - sp) : -sp;
-              else newV.y = waiting.length > 0 ? Math.max(ch + sp, waiting[waiting.length - 1].y + sp) : ch + sp;
-            } else {
-              newV.y = cfg.by + (_rng.random() - 0.5) * 6;
-              if (cfg.dir < 0) newV.x = waiting.length > 0 ? Math.max(cw + sp, waiting[waiting.length - 1].x + sp) : cw + sp;
-              else newV.x = waiting.length > 0 ? Math.min(-sp, waiting[waiting.length - 1].x - sp) : -sp;
+          if (isNewTick) {
+            while (waiting.length > tot) {
+              const intersectionBlocked = ['N', 'S', 'E', 'W'].some(otherLane => (
+                otherLane !== k && veh[otherLane].some(v => (
+                  v.status === 'crossing'
+                  && Math.abs(v.x - cx) < rw + 20
+                  && Math.abs(v.y - cy) < rw + 20
+                ))
+              ));
+              if (!isG || intersectionBlocked) break;
+              const firstWaiting = veh[k].find(v => v.status === 'waiting');
+              if (!firstWaiting) break;
+              firstWaiting.status = 'crossing';
+              waiting = veh[k].filter(v => v.status === 'waiting');
             }
-            veh[k].push(newV);
-            waiting = veh[k].filter(v => v.status === 'waiting');
+            while (waiting.length < tot) {
+              const types = ['car', 'car', 'car', 'truck', 'bus'], t = types[Math.floor(_rng.random() * types.length)];
+              let newV = { type: t, ci: Math.floor(_rng.random() * 4), status: 'waiting' };
+              if (cfg.axis === 'y') {
+                newV.x = cfg.bx + (_rng.random() - 0.5) * 6;
+                if (cfg.dir > 0) newV.y = waiting.length > 0 ? Math.min(-sp, waiting[waiting.length - 1].y - sp) : -sp;
+                else newV.y = waiting.length > 0 ? Math.max(ch + sp, waiting[waiting.length - 1].y + sp) : ch + sp;
+              } else {
+                newV.y = cfg.by + (_rng.random() - 0.5) * 6;
+                if (cfg.dir < 0) newV.x = waiting.length > 0 ? Math.max(cw + sp, waiting[waiting.length - 1].x + sp) : cw + sp;
+                else newV.x = waiting.length > 0 ? Math.min(-sp, waiting[waiting.length - 1].x - sp) : -sp;
+              }
+              veh[k].push(newV);
+              waiting = veh[k].filter(v => v.status === 'waiting');
+            }
           }
-  
-          // 2b. JUNCTION ESCAPE: any 'waiting' vehicle inside the intersection box gets promoted to crossing
-          veh[k].forEach(v => {
-            if (v.status !== 'waiting') return;
-            const inJunction = Math.abs(v.x - cx) < rw && Math.abs(v.y - cy) < rw;
-            if (inJunction) v.status = 'crossing';
-          });
   
           // 3. Move and draw vehicles
           let waitingIdx = 0;
           veh[k].forEach(v => {
             if (v.status === 'crossing') {
-              const spd = 1.8 * 1.5;
+              const spd = 32 * tickScale;
               if (cfg.axis === 'y') v.y += cfg.dir * spd;
               else v.x += cfg.dir * spd;
             } else {
-              const spd = isG ? 1.8 : 1.0;
+              const spd = (isG ? 22 : 12) * tickScale;
               if (cfg.axis === 'y') {
                 const stop = cfg.dir > 0 ? cfg.stop - waitingIdx * sp : cfg.stop + waitingIdx * sp;
                 if (cfg.dir > 0) { if (v.y < stop) v.y = Math.min(stop, v.y + spd); }
@@ -678,208 +581,29 @@ export function createDashboardController(handlers = {}) {
         const lnames = { N: 'N', S: 'S', E: 'E', W: 'W' };
         const lpos = { N: [cx + rw + 6, 18], S: [cx - rw - 22, ch - 6], E: [cw - 22, cy - rw - 6], W: [6, cy + rw + 16] };
         for (const k of ['N', 'S', 'E', 'W']) {
-          ct.fillStyle = lf(k) === 'green' ? '#00dc82' : '#ff3b5c';
+          ct.fillStyle = lf(k) === 'green' ? '#55e6a5' : '#ff7881';
           ct.font = 'bold 9px Inter,sans-serif'; ct.textAlign = 'left';
           ct.fillText(lnames[k] + '(' + state.lanes[k].weight + ')', lpos[k][0], lpos[k][1]);
         }
       }
   
-      function renderMiniLoop() {
-        renderMini(cmpCtxF, fixedState, cmpVehF, CMW, CMH, CMX, CMY, CMR, CMLW);
-        renderMini(cmpCtxA, aiState, cmpVehA, CMW, CMH, CMX, CMY, CMR, CMLW);
+      let miniLastFrameTime = null;
+      function renderMiniLoop(now = performance.now()) {
+        const elapsedMs = miniLastFrameTime === null ? 0 : Math.min(now - miniLastFrameTime, 100);
+        miniLastFrameTime = now;
+        const tickScale = cmpRunning ? elapsedMs / 200 : 0;
+        renderMini(cmpCtxF, fixedState, cmpVehF, CMW, CMH, CMX, CMY, CMR, CMLW, tickScale);
+        renderMini(cmpCtxA, aiState, cmpVehA, CMW, CMH, CMX, CMY, CMR, CMLW, tickScale);
         miniFrameId = requestAnimationFrame(renderMiniLoop);
       }
+      intersectionCanvas = createIntersectionCanvas(() => simState);
       miniFrameId = requestAnimationFrame(renderMiniLoop);
   
-      /* ===============================================================
-         MAIN SIMULATION CANVAS
-         =============================================================== */
-      const canvas = document.getElementById('sim-canvas'), ctx = canvas.getContext('2d');
-      const CW = canvas.width, CH = canvas.height, CX = CW / 2, CY = CH / 2, ROAD_W = 90, LANE_W = 28;
-      const C = { road: '#1a1d2e', asphalt: '#13151f', grass: '#0d1117', green: '#00dc82', red: '#ff3b5c', white: '#f0f4ff', dim: '#3a4460', car_1: '#3b9eff', car_2: '#b06bff', car_3: '#ffb830', car_4: '#ff6b9d', truck: '#ff8c42', bus: '#00e5ff', moto: '#a8ff3e' };
-      const vehicleState = { N: [], S: [], E: [], W: [] };
-      const SIMULATION_FPS = 90;
-      const SIMULATION_FRAME_MS = 1000 / SIMULATION_FPS;
-      let previousFrameTime = null, lastRenderTime = 0;
-      let simulationAccumulator = 0, pendingSimulationSteps = 0;
-  
-      function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath(); }
-  
-      function drawMainRoad() {
-        ctx.fillStyle = C.grass; ctx.fillRect(0, 0, CW, CH);
-        ctx.fillStyle = C.road; ctx.fillRect(0, CY - ROAD_W, CW, ROAD_W * 2); ctx.fillRect(CX - ROAD_W, 0, ROAD_W * 2, CH);
-        ctx.fillStyle = C.asphalt; ctx.fillRect(CX - ROAD_W, CY - ROAD_W, ROAD_W * 2, ROAD_W * 2);
-        ctx.strokeStyle = C.dim; ctx.lineWidth = 1.5; ctx.setLineDash([14, 10]);
-        ctx.beginPath(); ctx.moveTo(0, CY); ctx.lineTo(CX - ROAD_W, CY); ctx.moveTo(CX + ROAD_W, CY); ctx.lineTo(CW, CY); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(CX, 0); ctx.lineTo(CX, CY - ROAD_W); ctx.moveTo(CX, CY + ROAD_W); ctx.lineTo(CX, CH); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.strokeStyle = C.white; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(CX - ROAD_W + 4, CY - ROAD_W); ctx.lineTo(CX + ROAD_W - 4, CY - ROAD_W); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(CX - ROAD_W + 4, CY + ROAD_W); ctx.lineTo(CX + ROAD_W - 4, CY + ROAD_W); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(CX + ROAD_W, CY - ROAD_W + 4); ctx.lineTo(CX + ROAD_W, CY + ROAD_W - 4); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(CX - ROAD_W, CY - ROAD_W + 4); ctx.lineTo(CX - ROAD_W, CY + ROAD_W - 4); ctx.stroke();
-      }
-  
-      function drawTrafficLight(x, y, state, label) {
-        const W = 22, H = 62, R = 8;
-        ctx.fillStyle = '#1a1d2e'; rrect(x - W / 2, y - H / 2, W, H, 5); ctx.fill();
-        ctx.strokeStyle = '#2a2d3e'; ctx.lineWidth = 1; ctx.stroke();
-        ctx.fillStyle = state === 'red' ? C.red : 'rgba(255,59,92,0.15)';
-        if (state === 'red') { ctx.shadowColor = C.red; ctx.shadowBlur = 16; }
-        ctx.beginPath(); ctx.arc(x, y - 20, R, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-        ctx.fillStyle = state === 'green' ? C.green : 'rgba(0,220,130,0.15)';
-        if (state === 'green') { ctx.shadowColor = C.green; ctx.shadowBlur = 18; }
-        ctx.beginPath(); ctx.arc(x, y + 20, R, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-        ctx.fillStyle = C.white; ctx.font = 'bold 9px Inter,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, x, y + H / 2 + 12);
-      }
-  
-      function drawVehicle(x, y, dir, type, ci) {
-        const cols = { car: [C.car_1, C.car_2, C.car_3, C.car_4], truck: [C.truck], bus: [C.bus], motorcycle: [C.moto] };
-        const col = (cols[type] || cols.car)[ci % (cols[type]?.length || 4)];
-        const isH = dir === 'E' || dir === 'W';
-        let vw = type === 'motorcycle' ? 10 : type === 'bus' ? 18 : 14, vh = type === 'motorcycle' ? 18 : type === 'bus' ? 32 : type === 'truck' ? 28 : 22;
-        if (isH) { [vw, vh] = [vh, vw]; }
-        ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 6;
-        rrect(x - vw / 2, y - vh / 2, vw, vh, 3); ctx.fill(); ctx.shadowBlur = 0;
-        ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        if (!isH) ctx.fillRect(x - vw / 2 + 2, y - vh / 2 + 3, vw - 4, 5); else ctx.fillRect(x - vh / 2 + 3, y - vw / 2 + 2, 5, vw - 4);
-      }
-  
-      function updateAndDrawVehicles(fixedSteps) {
-        if (!simState) return;
-        const LM = {
-          N: { axis: 'y', dir: 1, bx: CX + LANE_W / 2, by: 0, stopY: CY - ROAD_W - 5 },
-          S: { axis: 'y', dir: -1, bx: CX - LANE_W / 2, by: CH, stopY: CY + ROAD_W + 5 },
-          E: { axis: 'x', dir: -1, bx: CW, by: CY + LANE_W / 2, stopX: CX + ROAD_W + 5 },
-          W: { axis: 'x', dir: 1, bx: 0, by: CY - LANE_W / 2, stopX: CX - ROAD_W - 5 },
-        };
-        const sp = 40;
-        ['N', 'S', 'E', 'W'].forEach(k => {
-          const lane = simState.lanes[k]; if (!lane) return;
-          const cfg = LM[k], isG = lane.light === 'green', tot = lane.cars + lane.trucks + lane.buses;
-  
-          // 1. Remove off-screen crossing vehicles
-          vehicleState[k] = vehicleState[k].filter(v => {
-            if (v.status === 'crossing') {
-              if (cfg.axis === 'y') return cfg.dir > 0 ? v.y < CH + 60 : v.y > -60;
-              else return cfg.dir > 0 ? v.x < CW + 60 : v.x > -60;
-            }
-            return true;
-          });
-  
-          // 2. Adjust status of waiting vehicles to match queue size (tot)
-          let waiting = vehicleState[k].filter(v => v.status === 'waiting');
-          while (waiting.length > tot) {
-            const firstWaiting = vehicleState[k].find(v => v.status === 'waiting');
-            if (firstWaiting) firstWaiting.status = 'crossing';
-            waiting = vehicleState[k].filter(v => v.status === 'waiting');
-          }
-          while (waiting.length < tot) {
-            const types = ['car', 'car', 'car', 'truck', 'bus'], t = types[Math.floor(Math.random() * types.length)];
-            let newV = { type: t, ci: Math.floor(Math.random() * 4), status: 'waiting' };
-            if (cfg.axis === 'y') {
-              newV.x = cfg.bx + (Math.random() - 0.5) * 10;
-              if (cfg.dir > 0) newV.y = waiting.length > 0 ? Math.min(-sp, waiting[waiting.length - 1].y - sp) : -sp;
-              else newV.y = waiting.length > 0 ? Math.max(CH + sp, waiting[waiting.length - 1].y + sp) : CH + sp;
-            } else {
-              newV.y = cfg.by + (Math.random() - 0.5) * 10;
-              if (cfg.dir < 0) newV.x = waiting.length > 0 ? Math.max(CW + sp, waiting[waiting.length - 1].x + sp) : CW + sp;
-              else newV.x = waiting.length > 0 ? Math.min(-sp, waiting[waiting.length - 1].x - sp) : -sp;
-            }
-            vehicleState[k].push(newV);
-            waiting = vehicleState[k].filter(v => v.status === 'waiting');
-          }
-  
-          // 2b. JUNCTION ESCAPE: any 'waiting' vehicle that ended up inside the intersection box is stuck — promote it to crossing
-          vehicleState[k].forEach(v => {
-            if (v.status !== 'waiting') return;
-            const inJunction = Math.abs(v.x - CX) < ROAD_W && Math.abs(v.y - CY) < ROAD_W;
-            if (inJunction) v.status = 'crossing';
-          });
-  
-          // 3. Move and draw vehicles
-          let waitingIdx = 0;
-          vehicleState[k].forEach(v => {
-            if (!simState.paused && fixedSteps > 0) {
-              if (v.status === 'crossing') {
-                const spd = 2.5 * 1.5 * fixedSteps;
-                if (cfg.axis === 'y') v.y += cfg.dir * spd;
-                else v.x += cfg.dir * spd;
-              } else {
-                const spd = (isG ? 2.5 : 1.5) * fixedSteps;
-                if (cfg.axis === 'y') {
-                  const stop = cfg.dir > 0 ? cfg.stopY - waitingIdx * sp : cfg.stopY + waitingIdx * sp;
-                  if (cfg.dir > 0) { if (v.y < stop) v.y = Math.min(stop, v.y + spd); }
-                  else { if (v.y > stop) v.y = Math.max(stop, v.y - spd); }
-                } else {
-                  const stop = cfg.dir < 0 ? cfg.stopX + waitingIdx * sp : cfg.stopX - waitingIdx * sp;
-                  if (cfg.dir < 0) { if (v.x > stop) v.x = Math.max(stop, v.x - spd); }
-                  else { if (v.x < stop) v.x = Math.min(stop, v.x + spd); }
-                }
-                waitingIdx++;
-              }
-            }
-            drawVehicle(v.x, v.y, k, v.type, v.ci);
-          });
-        });
-      }
-  
-      function drawLaneLabels() {
-        if (!simState) return;
-        [{ key: 'N', x: CX + ROAD_W + 14, y: 60 }, { key: 'S', x: CX - ROAD_W - 60, y: CH - 30 }, { key: 'E', x: CW - 60, y: CY - ROAD_W - 14 }, { key: 'W', x: 10, y: CY + ROAD_W + 20 }].forEach(({ key, x, y }) => {
-          const lane = simState.lanes[key]; if (!lane) return;
-          ctx.fillStyle = lane.light === 'green' ? C.green : C.red; ctx.font = 'bold 11px Inter,sans-serif'; ctx.textAlign = 'left';
-          ctx.fillText(lane.name, x, y); ctx.fillStyle = 'rgba(240,244,255,0.5)'; ctx.font = '10px JetBrains Mono,monospace'; ctx.fillText('W:' + lane.weight, x, y + 14);
-        });
-      }
-  
-      function renderLoop(ts) {
-        mainFrameId = requestAnimationFrame(renderLoop);
-        if (previousFrameTime === null) {
-          previousFrameTime = ts;
-          lastRenderTime = ts - SIMULATION_FRAME_MS;
-        }
-        const elapsed = Math.min(Math.max(0, ts - previousFrameTime), 250);
-        previousFrameTime = ts;
-        if (!simState || simState.paused) {
-          simulationAccumulator = 0;
-          pendingSimulationSteps = 0;
-        } else {
-          simulationAccumulator += elapsed;
-          const steps = Math.floor(simulationAccumulator / SIMULATION_FRAME_MS);
-          if (steps > 0) {
-            simulationAccumulator -= steps * SIMULATION_FRAME_MS;
-            pendingSimulationSteps += steps;
-          }
-        }
-        if (ts - lastRenderTime < SIMULATION_FRAME_MS) return;
-        lastRenderTime += Math.floor((ts - lastRenderTime) / SIMULATION_FRAME_MS) * SIMULATION_FRAME_MS;
-        const fixedSteps = pendingSimulationSteps;
-        pendingSimulationSteps = 0;
-        ctx.clearRect(0, 0, CW, CH); drawMainRoad(); updateAndDrawVehicles(fixedSteps);
-        const ls = simState ? { N: simState.lanes.N?.light || 'red', S: simState.lanes.S?.light || 'red', E: simState.lanes.E?.light || 'red', W: simState.lanes.W?.light || 'red' } : { N: 'red', S: 'red', E: 'red', W: 'red' };
-        drawTrafficLight(CX - ROAD_W - 22, CY - ROAD_W - 28, ls.N, 'N');
-        drawTrafficLight(CX + ROAD_W + 22, CY + ROAD_W + 28, ls.S, 'S');
-        drawTrafficLight(CX + ROAD_W + 28, CY - ROAD_W - 22, ls.E, 'E');
-        drawTrafficLight(CX - ROAD_W - 28, CY + ROAD_W + 22, ls.W, 'W');
-        drawLaneLabels();
-        if (simState?.emergency) { ctx.fillStyle = 'rgba(255,59,92,0.04)'; ctx.fillRect(0, 0, CW, CH); ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = 'rgba(255,59,92,0.6)'; ctx.textAlign = 'center'; ctx.fillText('EMERGENCY CORRIDOR ACTIVE', CX, CH - 20); }
-      }
-      mainFrameId = requestAnimationFrame(renderLoop);
-  
-      frameCounterTimer = setInterval(() => {
-        const el = document.getElementById('yolo-frame-counter');
-        const frame = Number.parseInt(el.textContent.match(/\d+/)?.[0] || '0', 10);
-        el.textContent = 'Frame: ' + (frame + 1);
-      }, 33);
-
   return {
     actions: { switchTab, startComparison, resetComparison, startAnalyticsComparison, triggerSimCorridor, cancelSimEmergency, toggleSimulation, resetSimulation, setQuads, useSampleAll, clearAllLanes, triggerYoloEmergency, uploadLaneVideo, useLaneSample, clearLaneVideo },
     dispose() {
       clearInterval(cmpInterval);
-      clearInterval(frameCounterTimer);
-      cancelAnimationFrame(miniFrameId);
-      cancelAnimationFrame(mainFrameId);
+      intersectionCanvas.dispose();
       socket.disconnect();
     },
   };

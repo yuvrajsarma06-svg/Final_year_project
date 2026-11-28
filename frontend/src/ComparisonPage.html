@@ -1,7 +1,7 @@
 <!-- COMPARISON PAGE                                               -->
   <!-- ============================================================ -->
   <section class="section" id="sec-compare">
-    <h1 class="section-title">Fixed vs. AI Signal Timing</h1>
+    <h1 class="section-title">Fixed 30s vs SmartFlow AI</h1>
 
     <!-- Explainer -->
     <div
@@ -11,8 +11,13 @@
         <div style="color:var(--text-muted);font-size:13px;">Both simulations start with identical random vehicle counts
           seeded from the same value. Watch vehicles-passed diverge in real time.</div>
       </div>
+      <label for="compare-scenario" style="color:var(--text-muted);font-size:13px;">Scenario</label>
+      <select id="compare-scenario" class="sim-scenario-select" aria-label="Benchmark traffic scenario">
+        <option value="balanced">Balanced traffic</option>
+        <option value="rush_hour">Rush hour</option>
+      </select>
       <button class="btn btn-primary" id="compare-start-btn" data-action="startComparison()"
-        style="flex-shrink:0;padding:12px 28px;font-size:14px;">Start Comparison</button>
+        style="flex-shrink:0;padding:12px 28px;font-size:14px;">Start</button>
       <button class="btn btn-secondary" id="compare-reset-btn" data-action="resetComparison()" style="flex-shrink:0;">
         Reset</button>
     </div>
@@ -30,10 +35,9 @@
 
     <!-- Winner banner -->
     <div class="winner-banner" id="winner-banner">
-      <h2 id="winner-title">AI Dynamic Timing Wins</h2>
+      <h2 id="winner-title">SmartFlow AI Performance</h2>
       <div class="winner-pct" id="winner-pct">+0%</div>
-      <p id="winner-desc" style="color:var(--text-muted);font-size:14px;margin-top:6px;">more vehicles cleared compared
-        to fixed 30-second timing</p>
+      <p id="winner-desc" style="color:var(--text-muted);font-size:14px;margin-top:6px;">Increase in Vehicle Throughput Compared to Fixed-Time Signal Control</p>
     </div>
 
     <!-- Big vehicle counters -->
@@ -44,7 +48,7 @@
         <div class="vpd-sublabel">vehicles passed</div>
       </div>
       <div class="vpd-card vpd-ai">
-        <div class="vpd-label">AI Dynamic Timer</div>
+        <div class="vpd-label">SmartFlow AI</div>
         <div class="vpd-number" id="vpd-ai">0</div>
         <div class="vpd-sublabel">vehicles passed</div>
       </div>
@@ -61,7 +65,7 @@
         <div class="bar-race-val bar-fixed-val" id="bar-fixed-val">0</div>
       </div>
       <div class="bar-race-row">
-        <div class="bar-race-label">AI Dynamic</div>
+        <div class="bar-race-label">SmartFlow AI</div>
         <div class="bar-race-track">
           <div class="bar-race-fill bar-ai-fill" id="bar-ai" style="width:0%"></div>
         </div>
@@ -109,9 +113,9 @@
             id="ct-val-ai">—</div>
         </div>
         <div>
-          <div class="ct-label">AI Dynamic — Active Lane</div>
+          <div class="ct-label">SmartFlow AI — Active Lane</div>
           <div class="ct-lane" id="ct-lane-ai">—</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">6–18 sec · weight-based</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">6–18 sec · adaptive</div>
         </div>
       </div>
     </div>
@@ -136,8 +140,8 @@
       <div>
         <div class="compare-col-header compare-ai-header">
           <div>
-            <div class="compare-col-title">AI Dynamic Timer</div>
-            <div class="compare-col-subtitle">Weight-based priority · Heaviest lane gets green first</div>
+            <div class="compare-col-title">SmartFlow AI</div>
+            <div class="compare-col-subtitle">Queue + wait priority · 45-second wait protection</div>
           </div>
           <div class="compare-badge badge-ai">AI</div>
         </div>

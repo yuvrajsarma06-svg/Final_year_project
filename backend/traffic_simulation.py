@@ -1,5 +1,5 @@
 """
-sim_engine.py — Simulation State Machine
+traffic_simulation.py — Simulation State Machine
 4-lane intersection: North, South, East, West
 Weight-based dynamic timing, emergency corridor override.
 """
@@ -10,12 +10,17 @@ import threading
 
 LANES = ["N", "S", "E", "W"]
 LANE_NAMES = {"N": "North", "S": "South", "E": "East", "W": "West"}
+SCENARIO_NAMES = {
+    "balanced": "Balanced traffic",
+    "rush_hour": "Rush hour",
+}
 MAX_ADAPTIVE_WAIT_SECONDS = 45
-MAX_ADAPTIVE_GREEN_SECONDS = 12
-ADAPTIVE_PRIORITY_START_SECONDS = (
-    MAX_ADAPTIVE_WAIT_SECONDS -
-    (len(LANES) - 1) * MAX_ADAPTIVE_GREEN_SECONDS
-)
+MAX_ADAPTIVE_GREEN_SECONDS = 18
+# Waiting time adds one vehicle-equivalent of priority every four seconds.
+WAIT_PRIORITY_PER_SECOND = 0.25
+# Kept as an alias for existing tests and callers; this is now only the hard
+# starvation-prevention threshold, not the start of the regular wait bonus.
+ADAPTIVE_PRIORITY_START_SECONDS = MAX_ADAPTIVE_WAIT_SECONDS
 
 
 def compute_weight(lane_data):
@@ -67,12 +72,15 @@ class SimEngine:
         self.initial_seed = initial_seed
         self.AMBULANCE_SPAWN_RATE = 0.015  # 1.5% per tick per lane
         self.AMBULANCE_CORRIDOR_DURATION = 20  # seconds
-        self._reset_state()
+        self._initialize_state()
 
-    def _reset_state(self, include_initial_traffic=True, paused=False):
+    def _initialize_state(self, include_initial_traffic=True, paused=False):
         self.paused = paused
         self.elapsed_seconds = 0
         self.rng = random.Random(self.initial_seed)
+        self.scenario = "balanced"
+        self.scenario_arrival_rate = 0.6
+        self.scenario_lane_weights = {lane: 1 for lane in LANES}
 
         self.lanes = {}
         for lane in LANES:
@@ -89,13 +97,16 @@ class SimEngine:
         self._vehicle_queues = {
             lane: {"cars": [], "trucks": [], "buses": []} for lane in LANES
         }
+        self._queued_arrival_time_total = 0
         for lane, counts in self.lanes.items():
             for vtype, count in counts.items():
                 for _ in range(count):
                     self._add_vehicle(lane, vtype)
 
+        self.weights = {}
+        self._refresh_lane_weights()
         self.active_lane = "N"
-        self.timer = self._get_timer_duration(self.active_lane)
+        self.timer = self._green_duration_for(self.active_lane)
         self._priority_hold = False
         self.emergency = False
         self.emergency_lane = None
@@ -110,21 +121,18 @@ class SimEngine:
             "total_wait_seconds": 0.0,
             "waiting_samples": 0,
         }
-        self.weights = {}
-        self._recalc_weights()
         self.ambulances = {lane: 0 for lane in LANES}
 
-    def _get_timer_duration(self, lane):
+    def _green_duration_for(self, lane):
         if self.mode == "fixed":
             return 30
-        else:
-            return compute_timer(compute_weight(self.lanes[lane]))
+        return compute_timer(self.weights[lane])
 
-    def _recalc_weights(self):
+    def _refresh_lane_weights(self):
         for lane in LANES:
             self.weights[lane] = compute_weight(self.lanes[lane])
 
-    def _pick_next_lane(self):
+    def _select_next_lane(self):
         if self.mode == "fixed":
             # Round robin for fixed mode
             idx = LANES.index(self.active_lane)
@@ -132,25 +140,21 @@ class SimEngine:
 
         queued_lanes = [
             lane for lane in LANES
-            if lane != self.active_lane and self._lane_vehicle_count(lane) > 0
+            if lane != self.active_lane and self._queued_vehicle_count(lane) > 0
         ]
         if queued_lanes:
             return max(
                 queued_lanes,
-                key=lambda lane: (
-                    self.weights[lane],
-                    self._oldest_wait_seconds(lane),
-                    -LANES.index(lane),
-                ),
+                key=self._lane_priority,
             )
-        if self._lane_vehicle_count(self.active_lane):
+        if self._queued_vehicle_count(self.active_lane):
             return self.active_lane
         return LANES[(LANES.index(self.active_lane) + 1) % len(LANES)]
 
-    def _lane_vehicle_count(self, lane):
+    def _queued_vehicle_count(self, lane):
         return sum(self.lanes[lane].values())
 
-    def _oldest_wait_seconds(self, lane):
+    def _oldest_queue_age(self, lane):
         arrivals = [
             queue[0]["arrived_at"]
             for queue in self._vehicle_queues[lane].values()
@@ -161,11 +165,19 @@ class SimEngine:
             if arrivals else 0
         )
 
-    def _prioritize_overdue_lane(self):
+    def _lane_priority(self, lane):
+        """Rank lanes by queue size plus age-based priority, then stable tie-breaks."""
+        wait_seconds = self._oldest_queue_age(lane)
+        score = self._queued_vehicle_count(lane) + (
+            wait_seconds * WAIT_PRIORITY_PER_SECOND
+        )
+        return score, wait_seconds, self.weights[lane], -LANES.index(lane)
+
+    def _prioritize_waiting_lane(self):
         if self._priority_hold:
             hard_overdue_exists = any(
                 lane != self.active_lane
-                and self._oldest_wait_seconds(lane) >= MAX_ADAPTIVE_WAIT_SECONDS
+                and self._oldest_queue_age(lane) >= MAX_ADAPTIVE_WAIT_SECONDS
                 for lane in LANES
             )
             if self.timer > 0 and not hard_overdue_exists:
@@ -174,27 +186,35 @@ class SimEngine:
         overdue_lanes = [
             lane for lane in LANES
             if lane != self.active_lane
-            and self._oldest_wait_seconds(lane) >= ADAPTIVE_PRIORITY_START_SECONDS
+            and self._queued_vehicle_count(lane) > 0
+            and self._oldest_queue_age(lane) >= MAX_ADAPTIVE_WAIT_SECONDS
         ]
         if not overdue_lanes:
             return
         self.active_lane = max(
             overdue_lanes,
-            key=lambda lane: (
-                self._oldest_wait_seconds(lane),
-                self.weights[lane],
-                -LANES.index(lane),
-            ),
+            key=self._lane_priority,
         )
-        self.timer = self._get_timer_duration(self.active_lane)
+        self.timer = self._green_duration_for(self.active_lane)
         self._priority_hold = True
 
     def _add_vehicle(self, lane, vtype):
         self._vehicle_serials[lane] += 1
+        arrived_at = self.elapsed_seconds
         self._vehicle_queues[lane][vtype].append({
             "id": "{}-{}".format(lane, self._vehicle_serials[lane]),
-            "arrived_at": self.elapsed_seconds,
+            "arrived_at": arrived_at,
         })
+        self._queued_arrival_time_total += arrived_at
+
+    def _refresh_queued_arrival_time_total(self):
+        """Rebuild the cached queue timestamp sum after direct queue restoration."""
+        self._queued_arrival_time_total = sum(
+            vehicle["arrived_at"]
+            for lane_queues in self._vehicle_queues.values()
+            for queue in lane_queues.values()
+            for vehicle in queue
+        )
 
     def _arrival_tick(self):
         """Simulate random vehicle arrivals and departures each tick."""
@@ -225,12 +245,15 @@ class SimEngine:
                 self.stats["vehicle_arrivals"] += 1
                 # Auto-trigger emergency corridor for this lane
                 if not self.emergency:
-                    self._do_trigger_emergency(lane)
+                    self._activate_emergency_corridor(lane)
 
             # Arrivals on all lanes
             if lane_demand is not None:
                 arrival = lane_demand["arrival"]
-            elif self.rng.random() < 0.6:
+            elif self.rng.random() < min(
+                1.0,
+                self.scenario_arrival_rate * self.scenario_lane_weights.get(lane, 1),
+            ):
                 arrival = {
                     "type": self.rng.choices(
                         ["cars", "trucks", "buses"], weights=[70, 20, 10]
@@ -270,6 +293,7 @@ class SimEngine:
                     self.stats["vehicles_passed"] += actual_depart
                     for _ in range(actual_depart):
                         vehicle = self._vehicle_queues[lane][vtype].pop(0)
+                        self._queued_arrival_time_total -= vehicle["arrived_at"]
                         self.stats["total_wait_seconds"] += (
                             self.elapsed_seconds - vehicle["arrived_at"]
                         )
@@ -286,33 +310,33 @@ class SimEngine:
 
             self.elapsed_seconds += 1
             if self.mode == "dynamic" and not self.emergency:
-                self._prioritize_overdue_lane()
+                self._prioritize_waiting_lane()
             if self.emergency:
                 arrivals, accepted_arrivals = self._arrival_tick()
                 # Corridor lane keeps moving while arrivals continue.
-                self._recalc_weights()
+                self._refresh_lane_weights()
                 self.emergency_countdown -= 1
                 if self.emergency_countdown <= 0:
                     self.emergency = False
                     self.emergency_lane = None
-                    self.timer = self._get_timer_duration(self.active_lane)
+                    self.timer = self._green_duration_for(self.active_lane)
             else:
                 self.timer -= 1
                 if self.timer <= 0:
                     arrivals, accepted_arrivals = self._arrival_tick()
-                    self._recalc_weights()
+                    self._refresh_lane_weights()
                     if not self.emergency:
-                        self.active_lane = self._pick_next_lane()
-                        self.timer = self._get_timer_duration(self.active_lane)
+                        self.active_lane = self._select_next_lane()
+                        self.timer = self._green_duration_for(self.active_lane)
                         self.stats["cycles"] += 1
                         self._priority_hold = (
                             self.mode == "dynamic"
-                            and self._oldest_wait_seconds(self.active_lane)
-                            >= ADAPTIVE_PRIORITY_START_SECONDS
+                            and self._oldest_queue_age(self.active_lane)
+                            >= MAX_ADAPTIVE_WAIT_SECONDS
                         )
                 else:
                     arrivals, accepted_arrivals = self._arrival_tick()
-                    self._recalc_weights()
+                    self._refresh_lane_weights()
 
             return self._build_state(arrivals, accepted_arrivals)
 
@@ -343,22 +367,20 @@ class SimEngine:
                 **self.lanes[lane],
                 "ambulances": self.ambulances.get(lane, 0),
                 "weight": weight,
-                "green_time": self._get_timer_duration(lane),
+                "green_time": self._green_duration_for(lane),
                 "name": LANE_NAMES[lane],
                 "light": "green" if lane == self.active_lane else "red",
             }
         return state
 
     def _wait_measurement(self):
-        pending_wait_seconds = 0
-        pending_vehicles = 0
-        for lane_queues in self._vehicle_queues.values():
-            for queue in lane_queues.values():
-                pending_vehicles += len(queue)
-                pending_wait_seconds += sum(
-                    self.elapsed_seconds - vehicle["arrived_at"]
-                    for vehicle in queue
-                )
+        pending_vehicles = sum(
+            self._queued_vehicle_count(lane) for lane in LANES
+        )
+        pending_wait_seconds = (
+            self.elapsed_seconds * pending_vehicles
+            - self._queued_arrival_time_total
+        )
         return {
             "total_wait_seconds": (
                 self.stats["total_wait_seconds"] + pending_wait_seconds
@@ -376,25 +398,58 @@ class SimEngine:
 
     def reset(self):
         with self.lock:
-            self._reset_state(include_initial_traffic=False, paused=True)
+            self._initialize_state(include_initial_traffic=False, paused=True)
             return self._build_state()
 
-    def _do_trigger_emergency(self, lane=None):
+    def start_scenario(self, scenario):
+        """Reset into a named traffic pattern, keeping the normal state shape."""
+        if scenario not in SCENARIO_NAMES:
+            raise ValueError("Unknown simulation scenario")
+
+        with self.lock:
+            self._initialize_state(include_initial_traffic=False, paused=False)
+            self.scenario = scenario
+            if scenario == "balanced":
+                starting_counts = {lane: {"cars": 4, "trucks": 1, "buses": 1} for lane in LANES}
+                self.scenario_arrival_rate = 0.6
+                self.scenario_lane_weights = {lane: 1 for lane in LANES}
+            elif scenario == "rush_hour":
+                starting_counts = {lane: {"cars": 9, "trucks": 3, "buses": 2} for lane in LANES}
+                self.scenario_arrival_rate = 0.9
+                self.scenario_lane_weights = {lane: 1 for lane in LANES}
+            else:
+                starting_counts = {lane: {"cars": 4, "trucks": 1, "buses": 0} for lane in LANES}
+                self.scenario_arrival_rate = 0.6
+                self.scenario_lane_weights = {lane: 1 for lane in LANES}
+
+            for lane, counts in starting_counts.items():
+                self.lanes[lane] = counts.copy()
+                for vehicle_type, count in counts.items():
+                    for _ in range(count):
+                        self._add_vehicle(lane, vehicle_type)
+            self.stats["total_vehicles"] = sum(
+                sum(counts.values()) for counts in self.lanes.values()
+            )
+            self._refresh_lane_weights()
+
+            return self._build_state()
+
+    def _activate_emergency_corridor(self, lane=None):
         """Internal — must be called with lock held or before lock needed."""
         self.emergency = True
         self._priority_hold = False
         self.emergency_countdown = self.AMBULANCE_CORRIDOR_DURATION
-        self._recalc_weights()
+        self._refresh_lane_weights()
         if lane in LANES:
             self.active_lane = lane
             self.emergency_lane = lane
         else:
-            self.active_lane = self._pick_next_lane()
+            self.active_lane = self._select_next_lane()
             self.emergency_lane = self.active_lane
 
     def trigger_emergency(self, lane=None):
         with self.lock:
-            self._do_trigger_emergency(lane)
+            self._activate_emergency_corridor(lane)
 
     def cancel_emergency(self):
         with self.lock:
@@ -402,7 +457,7 @@ class SimEngine:
             self._priority_hold = False
             self.emergency_lane = None
             self.emergency_countdown = 0
-            self.timer = self._get_timer_duration(self.active_lane)
+            self.timer = self._green_duration_for(self.active_lane)
 
     def run_loop(self):
         self.running = True

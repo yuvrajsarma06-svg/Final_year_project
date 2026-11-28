@@ -22,7 +22,7 @@
           <div class="hero-stat-label">Simulation Lanes</div>
         </div>
         <div style="text-align:center">
-          <div class="hero-stat-val">6–12s</div>
+          <div class="hero-stat-val">6–18s</div>
           <div class="hero-stat-label">Adaptive Green Range</div>
         </div>
         <div style="text-align:center">
@@ -60,7 +60,7 @@
             <div class="problem-desc">The simulation varies green phases based on lane weights and includes wait-aware
               priority for lanes that have waited longer.</div>
             <div class="problem-metric">
-              <div class="problem-metric-val">6–12s</div>
+              <div class="problem-metric-val">6–18s</div>
               <div class="problem-metric-label">adaptive phase range</div>
             </div>
           </div>
@@ -136,33 +136,26 @@
             <div class="algo-display">
               <div class="algo-line"><span class="algo-key">function</span> <span
                   class="algo-highlight">computeWeight</span>(lane) {</div>
-              <div class="algo-line">&nbsp; <span class="algo-key">return</span></div>
-              <div class="algo-line">&nbsp;&nbsp;&nbsp; lane.cars &nbsp;&nbsp;&#215; <span class="algo-val">1.0</span>
-                <span class="algo-comment">// standard car</span>
-              </div>
-              <div class="algo-line">&nbsp;&nbsp;+ lane.trucks &#215; <span class="algo-val">1.5</span> <span
-                  class="algo-comment">// large vehicle</span></div>
-              <div class="algo-line">&nbsp;&nbsp;+ lane.buses &nbsp;&#215; <span class="algo-val">2.5</span>; <span
-                  class="algo-comment">// max weight</span></div>
+              <div class="algo-line">&nbsp; <span class="algo-key">return</span> round1(</div>
+              <div class="algo-line">&nbsp;&nbsp;&nbsp; lane.cars <span class="algo-val">× 1.0</span></div>
+              <div class="algo-line">&nbsp;&nbsp; + lane.trucks <span class="algo-val">× 1.5</span></div>
+              <div class="algo-line">&nbsp;&nbsp; + lane.buses <span class="algo-val">× 2.5</span></div>
+              <div class="algo-line">&nbsp;&nbsp; + lane.motorcycles <span class="algo-val">&#215; 0.8</span>);</div>
               <div class="algo-line">}</div>
               <div class="algo-line">&nbsp;</div>
-              <div class="algo-line"><span class="algo-key">function</span> <span
-                  class="algo-highlight">greenDuration</span>(weight) {</div>
-              <div class="algo-line">&nbsp; <span class="algo-key">return</span> clamp(</div>
-              <div class="algo-line">&nbsp;&nbsp;&nbsp; <span
-                  class="algo-val">6</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span
-                  class="algo-comment">// min 6s</span></div>
-              <div class="algo-line">&nbsp;&nbsp;&nbsp; <span
-                  class="algo-val">12</span>,&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="algo-comment">// max
-                  12s</span></div>
-              <div class="algo-line">&nbsp;&nbsp;&nbsp; weight &#215; <span class="algo-val">1.2</span> <span
-                  class="algo-comment">// adaptive</span></div>
-              <div class="algo-line">&nbsp; );</div>
-              <div class="algo-line">}</div>
+              <div class="algo-line"><span class="algo-key">green</span> = clamp(</div>
+              <div class="algo-line">&nbsp; floor(weight <span class="algo-val">× 1.2</span>),</div>
+              <div class="algo-line">&nbsp; <span class="algo-val">6</span>, <span class="algo-val">18</span>); <span
+                  class="algo-comment">// seconds</span></div>
               <div class="algo-line">&nbsp;</div>
-              <div class="algo-line"><span class="algo-comment">// Wait-aware checks can override normal lane order</span></div>
-              <div class="algo-line"><span class="algo-key">next</span> = _pick_next_lane();</div>
-              <div class="algo-line"><span class="algo-key">if</span> overdue: _prioritize_overdue_lane();</div>
+              <div class="algo-line"><span class="algo-key">priority</span>(lane) =</div>
+              <div class="algo-line">&nbsp; queuedVehicles(lane)</div>
+              <div class="algo-line">&nbsp; + oldestWait(lane) <span class="algo-val">× 0.25</span>;</div>
+              <div class="algo-line"><span class="algo-comment">// ties: wait, weight, N → S → E → W</span></div>
+              <div class="algo-line">&nbsp;</div>
+              <div class="algo-line"><span class="algo-comment">// Hard starvation guard</span></div>
+              <div class="algo-line"><span class="algo-key">if</span> wait ≥ <span class="algo-val">45s</span>:</div>
+              <div class="algo-line">&nbsp; serve highest-priority overdue lane</div>
             </div>
           </div>
         </div>
@@ -187,7 +180,7 @@
           <div class="feature-item">
             <div class="feature-icon">WEIGHTING</div>
             <div class="feature-title">Adaptive Simulation</div>
-            <div class="feature-desc">Explore lane weights, 6–12 second green phases, and wait-aware priority in a
+            <div class="feature-desc">Explore lane weights, 6–18 second green phases, and wait-aware priority in a
               four-lane intersection.
             </div>
           </div>
