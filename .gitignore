@@ -1,21 +1,41 @@
+# Python
 venv/
 .venv/
 __pycache__/
 *.py[cod]
-/backend/sample_videos/*_uploaded.mp4
-*.pt
-node_modules/
-/backend/static/
-.env
-.env.*
-!.env.example
-dist/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-.DS_Store
-Thumbs.db
-.idea/
-.vscode/
+.coverage
+htmlcov/
+
+# Node and frontend builds
+node_modules/
+dist/
+build/
+/backend/static/
+coverage/
+
+# Local data, models, and secrets
+/backend/sample_videos/*_uploaded.mp4
+*.pt
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.tmp
+*.bak
+/restore-points/
 temp-chrome-profile/
 temp-edge-profile/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
