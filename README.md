@@ -17,7 +17,7 @@ The project is organized as a React and Vite frontend with a Flask and Flask-Soc
 
 ## Key Features
 
-- **Adaptive intersection simulation** for north, south, east, and west approaches.
+- **Adaptive intersection simulation** for north, south, east,west approaches.
 - **Demand-weighted signal control** based on queued cars, trucks, and buses.
 - **Traffic scenarios** for balanced traffic and rush-hour conditions.
 - **Emergency vehicle corridors** with priority lane activation and cancellation.
