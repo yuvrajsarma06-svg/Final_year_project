@@ -327,28 +327,8 @@ npm run build
 
 The Vite build is written to `backend/static/`, allowing the generated assets to be served alongside the Flask application.
 
-## Security and Deployment Notes
-
-- Change `FLASK_SECRET_KEY` to a persistent secret in deployed environments.
-- Restrict CORS origins and network exposure before public deployment.
-- Validate and limit uploaded video file types and file sizes.
-- Do not commit model weights, uploaded videos, credentials, or secret keys.
-- Use a production WSGI and Socket.IO deployment setup instead of Flask debug/reloader mode.
-
 ## Developers
 
-- **JankoDaTapo** — [GitHub profile](https://github.com/JankoDaTapo)
+- **Tonmoy Thakuria** — [GitHub profile](https://github.com/JankoDaTapo)
 - **Yuvraj Sarma** — [GitHub profile](https://github.com/yuvrajsarma06)
 - **Karthik Kashyap** — [GitHub profile](https://github.com/Kkashyap777)
-
-## Contributing
-
-1. Create a new branch for your feature or fix.
-2. Keep changes focused and consistent with existing module structure.
-3. Add or update relevant backend and frontend tests.
-4. Run the focused test suites and production build before submitting a pull request.
-5. Document configuration or behavior changes in this README.
-
-## License
-
-No license file is currently included. All rights are reserved by the contributors unless a license is explicitly added to the repository.
